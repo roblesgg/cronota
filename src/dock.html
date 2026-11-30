@@ -186,10 +186,13 @@ function sendHitRects() {
   }
   const br = bar.getBoundingClientRect();
   const barRect = { x:Math.round(br.left), y:Math.round(br.top), w:Math.round(br.width), h:Math.round(br.height) };
-  const json = JSON.stringify([rects, barRect]);
+  // 2.18: también lo que mide la página por dentro. Si no cuadra con la ventana, la ventana se
+  // ha quedado con la escala de otra pantalla y main la rehace (ver revisarEscalaDock).
+  const vista = { vw: window.innerWidth, vh: window.innerHeight };
+  const json = JSON.stringify([rects, barRect, vista]);
   if (json === lastRectsJson) return;
   lastRectsJson = json;
-  ipcRenderer.send('action', { type:'dock-hit-rects', payload:{ rects, barRect } });
+  ipcRenderer.send('action', { type:'dock-hit-rects', payload:{ rects, barRect, vista } });
 }
 setInterval(sendHitRects, 180);
 

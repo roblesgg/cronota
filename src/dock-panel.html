@@ -388,6 +388,15 @@ window.addEventListener('resize', () => {
   soltarNativa();
   if (vidrio) ponerVidrio();
 });
+// 2.18: lo que mide la página por dentro, para que main note si la ventana se ha quedado con la
+// escala de otra pantalla (ver revisarEscalaDock). Cuesta nada: solo se manda si cambia.
+let vistaPanelAvisada = '';
+setInterval(() => {
+  const v = window.innerWidth + 'x' + window.innerHeight;
+  if (v === vistaPanelAvisada) return;
+  vistaPanelAvisada = v;
+  ipcRenderer.send('action', { type:'dock-panel-vista', payload:{ vw: window.innerWidth, vh: window.innerHeight } });
+}, 1000);
 // El cristal (y su captura) se prepara en segundo plano, con el panel aún escondido: así la
 // primera vez que se abre ya está, y entra con el cristal puesto en vez de cambiar después.
 setTimeout(() => { if (quiereVidrio() && !vidrio) ponerVidrio(); }, 1500);

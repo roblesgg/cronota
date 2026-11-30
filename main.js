@@ -2023,7 +2023,8 @@ function createDockPanel() {
       collapseDockPanel();
     }, 140);
   });
-  dockPanelWin.on('closed', () => { dockPanelWin = null; dockPanelRect = null; });
+  const este = dockPanelWin;   // 2.18: ver el 'closed' de la barra en createDock
+  dockPanelWin.on('closed', () => { if (dockPanelWin !== este) return; dockPanelWin = null; dockPanelRect = null; });
   aplicarFormaPanel(tamPanelVista(dockPanelView));
   dockPanelWin.webContents.on('render-process-gone', () => {
     try { if (dockPanelWin && !dockPanelWin.isDestroyed()) dockPanelWin.destroy(); } catch {}
@@ -2330,7 +2331,12 @@ function createDock() {
   dockWin.once('ready-to-show', () => { if (dockWin && !dockWin.isDestroyed()) dockWin.showInactive(); });
   // El clic fuera se detecta en la ventana del PANEL (ver createDockPanel): esta ventana
   // es la de la barrita y no tiene foco propio.
+  // 2.18: solo si sigue siendo ESTA. Al rehacer la barra (destroyDock + createDock), el 'closed'
+  // de la vieja llega después de crear la nueva: borraba la nueva, el vigilante creaba otra y
+  // se iban quedando barras huérfanas.
+  const esta = dockWin;
   dockWin.on('closed', () => {
+    if (dockWin !== esta) return;
     if (dockHitTimer) { clearInterval(dockHitTimer); dockHitTimer = null; }
     dockWin = null; dockExpanded = false; dockHitRects = []; dockIgnoring = null;
   });
@@ -2362,7 +2368,33 @@ function createDock() {
 }
 
 let caidasDock = [];
+// 2.18: la barra o el panel con la escala de otra pantalla. Al conectar o desconectar un monitor
+// (o cambiar la escala de Windows), a veces Chromium se queda pintando la ventana con la escala
+// vieja (p. ej. 150 % en una pantalla al 125 %): la página mide distinto que su ventana, todo se
+// dibuja encogido o estirado y los clics se esperan en otro sitio (la barrita no abre y el botón
+// de esconder sale desplazado). Se nota comparando lo que mide la página con su ventana; si no
+// cuadra dos vueltas seguidas, se rehacen las dos ventanas (como mucho 3 veces cada 10 min).
+let dockVista = null, dockPanelVista = null, dockEscalaMal = 0, dockRehechas = [];
+function descuadrada(win, vista) {
+  if (!win || win.isDestroyed() || !vista) return false;
+  let b; try { b = win.getBounds(); } catch { return false; }
+  return Math.abs(vista.vw - b.width) > 3 || Math.abs(vista.vh - b.height) > 3;
+}
+function revisarEscalaDock() {
+  const mal = descuadrada(dockWin, dockVista) || descuadrada(dockPanelWin, dockPanelVista);
+  if (!mal) { dockEscalaMal = 0; return; }
+  if (++dockEscalaMal < 2) return;   // no en mitad de un cambio de pantalla
+  dockEscalaMal = 0;
+  const ahora = Date.now();
+  dockRehechas = dockRehechas.filter(t => ahora - t < 10 * 60000);
+  if (dockRehechas.length >= 3) return;
+  dockRehechas.push(ahora);
+  destroyDock();
+  createDock();
+}
+
 function destroyDock() {
+  dockVista = null; dockPanelVista = null;
   if (dockPanelWin && !dockPanelWin.isDestroyed()) dockPanelWin.close();
   dockPanelWin = null;
   if (dockHitTimer) { clearInterval(dockHitTimer); dockHitTimer = null; }
@@ -3751,7 +3783,11 @@ ipcMain.on('action', (event, { type, payload }) => {
     case 'dock-hit-rects':
       dockHitRects = (payload && Array.isArray(payload.rects)) ? payload.rects : [];
       dockBarRect = (payload && payload.barRect) || null;
+      if (payload && payload.vista) dockVista = payload.vista;
       updateDockHitTest();
+      break;
+    case 'dock-panel-vista':
+      if (payload && payload.vw > 0) dockPanelVista = payload;
       break;
     case 'set-dnd': setDnd(payload && payload.minutes === null ? null : Number(payload && payload.minutes) || 0); break;
     case 'dock-context-menu': showDockContextMenu(); break;
@@ -4606,6 +4642,7 @@ app.whenReady().then(() => {
     // (y le reafirma el nivel, por si algo a pantalla completa se puso delante).
     if (dockIsHidden()) return;
     ensureDockBarVisible();   // ya hace syncDockBounds
+    revisarEscalaDock();      // 2.18
   }, 3000);
 
   startTick();
