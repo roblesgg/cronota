@@ -246,6 +246,14 @@ const NOVEDADES_2_9 = {
 };
 
 const WHATS_NEW = {
+  '2.18.0': { title: 'Novedades de Cronota 2.18', steps: [
+    { icon:'bell', title:'Se actualiza sola',
+      text:'Cuando hay versión nueva, el aviso se queda hasta que actualizas o lo pospones. «Cerrar y actualizar» la descarga de la Store y vuelve a abrir Cronota; tu tarea sigue contando.' },
+    { icon:'pencil', title:'Notas',
+      text:'Las notas tienen sus propias secciones (de serie: Pendiente, En proceso y Hecho). Pega una imagen con Ctrl + V para adjuntarla, y cambia la fecha y la hora del recordatorio con la rueda del ratón.' },
+    { icon:'calendar', title:'Avisos más legibles',
+      text:'Los avisos se leen bien también con fondos claros, salen un poco más grandes y tienen un solo ajuste común en Ajustes → Avisos. Y si cambias de pantalla o de escala, la barra lateral se recoloca sola.' },
+  ] },
   '2.17.0': { title: 'Novedades de Cronota 2.17', steps: [
     { icon:'bell', title:'Avisos nuevos',
       text:'Todos los avisos bajan desde el borde de arriba, de cristal. Los que te piden algo (recordatorios, citas) se quedan, con un toque naranja; los demás se van solos. La rueda del ratón elige cuánto posponer. En Ajustes → Avisos: pantalla, tamaño y estilo (arriba o abajo).' },
