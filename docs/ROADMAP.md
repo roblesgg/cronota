@@ -132,6 +132,15 @@ Un sitio para apuntar cosas y ver de un vistazo qué tienes pendiente y qué es 
 
 **Notas**: crear abre la ventana completa (editor grande, propiedades pequeñas; fuera la barra «Apunta algo»; botón «+ Nota» y tecla N); varios archivos por nota (apartado «Adjuntos»); las largas se pliegan con «Ver más»; en la vista libre las hechas van aparte, a la derecha; «Ordenar» ordena dentro del modo actual; Notas con su propio ancho en la barra; ratoncito de «clic derecho arrastrando»; animaciones sobrias al crear, completar y borrar; selector «Dentro de…» que ya no se sale.
 
+### 2.18 · Se actualiza sola, notas y avisos legibles (24 – 30-11-2026)
+
+**Envío 18 (30-11-2026)**: mandado a certificación como **2.18.0** (paquete 2.18.0.0; Partner Center quitó solo el de la 2.17.1 al guardar). Novedades de la ficha puestas.
+
+- **Actualizaciones**: el aviso de versión nueva se queda (programado) hasta actualizar o posponer (`settings.versionNuevaPospuesta`) y se mira cada hora; «Cerrar y actualizar» lanza un cmd aparte que espera, hace `winget upgrade --id 9NXSJVW6BXQF --source msstore` y vuelve a abrir Cronota (si falla, abre la ficha de la Store). Sin probar de verdad hasta que haya una versión más nueva en la Store.
+- **Notas**: secciones propias (`state.seccionesNotas`, las de Tareas que tuvieran se migran; de serie Pendiente, En proceso y Hecho), pegar imágenes (Ctrl+V → «Imagen pegada …png» adjunta), rueda del ratón en el selector de fecha y hora.
+- **Avisos**: legibles con fondos claros (cristal más translúcido y un halo oscuro detrás del texto), tamaño de serie 110 % y un solo bloque de ajustes para todos.
+- **Barra y panel con la escala de otra pantalla** (30-11-2026, le pasó a Álvaro al cambiar de pantalla: el botón de esconder salía a 0,83 de su sitio = 125 % / 150 %, y la barrita no respondía): cada página manda lo que mide por dentro y, si no cuadra con su ventana dos vueltas seguidas, se rehacen las dos (`revisarEscalaDock`, como mucho 3 veces cada 10 min). Arreglado también que al rehacer la barra el 'closed' de la vieja borrara la nueva (quedaban barras huérfanas).
+
 ### Fase 6 · Cronota para Claude (MCP) (idea de Álvaro, 20-11-2026) — por planificar
 
 En Ajustes, activar un **servidor MCP** para que Claude (u otro asistente) pueda trabajar con Cronota: agendarte cosas, apuntar notas, administrar tareas, consultar horas… Por planificar con Álvaro antes de programar: qué puede hacer (solo leer o también cambiar), cómo se conecta (local, sin cuentas), qué se pide confirmar y qué no sale nunca (la caja fuerte).
@@ -186,7 +195,7 @@ Hecha con tres revisiones a la vez: proceso principal, pantallas y repositorio.
 - **Calendario · tiempo en el hover de la tarjeta en marcha** (pedido por Álvaro el 27-11-2026): al pasar el ratón por encima de la tarjeta del calendario de la tarea que está corriendo, además del nombre debe salir el **tiempo que lleva** (y que vaya contando mientras está el hover).
 - **Calendario · reuniones de Outlook al instante** (pedido por Álvaro el 27-11-2026): cuando se crea una reunión nueva en Outlook, debe salir en Cronota enseguida, no al rato. Hoy Cronota descarga el enlace ICS cada 15 min, y además Outlook tarda en actualizar el calendario publicado (puede ser bastante más). Mirar: descargar más a menudo y al abrir el calendario o volver a la ventana, un botón de «Actualizar ahora», y si con el ICS no se puede bajar del retraso de Microsoft, buscar otra vía sin app registrada en Azure (p. ej. leer el Outlook de escritorio del PC, si lo hay).
 - **Notas · seleccionar texto cómodamente** (pedido por Álvaro el 26-11-2026): en el editor de una nota, **Ctrl + A** debe seleccionar todo el texto de la nota (ahora no lo hace bien), y al **arrastrar para seleccionar** pasando de una línea a otra (y si hace falta desplazándose con la rueda o al llegar al borde) la selección debe seguir de forma continua por varias líneas, como en cualquier editor de texto.
-- **Próxima versión · notas** (pedido por Álvaro el 24-11-2026):
+- ~~Próxima versión · notas~~ (hecho en la 2.18) (pedido por Álvaro el 24-11-2026):
   - Al elegir fecha y hora del recordatorio de una nota (selector propio), que se puedan cambiar con la **rueda del ratón** (día, hora y minutos), como el botón de posponer de los avisos.
   - **Secciones de notas propias**, independientes de las secciones de Tareas, que se crean desde Notas (en la 2.16 se pasaron a las de Tareas; ahora vuelven a ser propias; la lista state.seccionesNotas ya existe). Pensar qué pasa con las notas que ya tienen una sección de Tareas (pasarlas a una sección de notas con el mismo nombre y color).
   - **Pegar imágenes** en las notas (Ctrl+V con una imagen en el portapapeles, en la ventana de la nota o en el mapa) para que se adjunten como archivo, igual que al soltarlas.
