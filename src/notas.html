@@ -2042,7 +2042,7 @@ function listaSel(el, items) {
   });
 }
 const ponerYCerrar = (fn) => () => { fn(); cerrarSelector(); pintarProps(); };
-async // 2.18: la imagen pegada va a «Adjuntos» de la nota que se edita.
+// 2.18: la imagen pegada va a «Adjuntos» de la nota que se edita.
 async function pegarImagenEnNota(blob) {
   if (enCaja) { avisar('En la caja fuerte no se pueden adjuntar imágenes: no irían cifradas'); return; }
   const r = await archivos('imagen', { datos: new Uint8Array(await blob.arrayBuffer()) });

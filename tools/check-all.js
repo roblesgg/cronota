@@ -21,13 +21,17 @@ const pasos = [
   ['sintaxis dentro de los .html', ['tools/check-syntax.js', ...htmls], false],
   ['referencias y funciones sueltas', ['tools/check-refs.js', ...js, ...htmls], false],
   ['pintado de la pestaña Tareas', ['tools/check-render.js', '.'], false],
+  ['pantallas cargan sin errores', ['tools/check-carga'], 'electron'],   // 2.18 (ver tools/check-carga)
 ];
 
 let fallos = 0;
 for (const [nombre, args, esNodeDirecto] of pasos) {
   process.stdout.write(`  ${nombre.padEnd(34)}`);
   try {
-    if (esNodeDirecto) {
+    if (esNodeDirecto === 'electron') {
+      // require('electron') desde node da la ruta del ejecutable de Electron del proyecto.
+      execFileSync(require('electron'), args, { stdio: 'pipe', timeout: 120000 });
+    } else if (esNodeDirecto) {
       // node --check solo admite un fichero por llamada.
       for (let i = 0; i < args.length; i += 2) {
         execFileSync(process.execPath, [args[i], args[i + 1]], { stdio: 'pipe' });
