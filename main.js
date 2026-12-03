@@ -4628,10 +4628,10 @@ ipcMain.on('nube', (_e, p) => {
   }
   avisarNube();
 });
-// 2.19: el calendario pide traer Outlook al abrirse (si hace más de 1 min) o con «Actualizar».
+// 2.19: el calendario pide traer Outlook al abrirse o al volver a él (2.20: si hace más de 20 s).
 ipcMain.handle('outlook-actualizar', async (_e, opts) => {
   if (!outlook) return { conectado: false };
-  try { await (opts && opts.forzar ? outlook.descargar() : outlook.refrescarSiViejo(60000)); } catch {}
+  try { await (opts && opts.forzar ? outlook.descargar() : outlook.refrescarSiViejo(20000)); } catch {}
   return outlook.estado();
 });
 ipcMain.handle('outlook-estado', async (_e, opts) => {

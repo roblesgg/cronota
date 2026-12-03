@@ -228,7 +228,7 @@ function crear({ carpeta, alCambiar, fetchFn }) {
 
   async function bajar() {
     try {
-      const r = await fetchFn(url, { headers: { Accept: 'text/calendar' } });
+      const r = await fetchFn(url, { headers: { Accept: 'text/calendar', 'Cache-Control': 'no-cache' }, cache: 'no-store' });   // 2.20: nunca una copia guardada
       if (!r.ok) throw new Error(`El servidor contestó ${r.status}`);
       const nuevo = await r.text();
       if (!/BEGIN:VCALENDAR/.test(nuevo)) throw new Error('El enlace no devuelve un calendario (¿es el vínculo ICS?)');
@@ -255,7 +255,7 @@ function crear({ carpeta, alCambiar, fetchFn }) {
       return;
     }
     descargar();
-    temporizador = setInterval(descargar, 5 * 60000);   // cada 5 min (2.19; antes 15)
+    temporizador = setInterval(descargar, 60000);   // 2.20: cada minuto, solo (2.19: 5 min; antes 15)
   }
 
   return {

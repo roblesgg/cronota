@@ -70,11 +70,13 @@
   }
   .today-btn:hover { background:var(--bg3); }
   /* 2.19: traer Outlook ahora (solo se ve con el enlace ICS puesto) */
-  .outlook-act { display:none;flex-direction:column;align-items:stretch;gap:3px;margin-top:-4px; }
+  /* 2.20: Outlook se pone al día solo; aquí solo se ve cuándo fue la última vez */
+  .outlook-act { display:none;align-items:center;justify-content:center;gap:6px;margin-top:-6px; }
   .outlook-act.si { display:flex; }
-  .outlook-act button { font-size:12px;padding:6px 0; }
-  .outlook-act button:disabled { opacity:.6;cursor:default; }
-  .outlook-act-info { font-size:11px;color:var(--text3, var(--text2));text-align:center;min-height:13px; }
+  .outlook-act-punto { width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px color-mix(in srgb, #34d399 22%, transparent);animation:olLatido 2.4s ease-in-out infinite; }
+  .outlook-act.error .outlook-act-punto { background:#f87171;box-shadow:0 0 0 3px color-mix(in srgb, #f87171 22%, transparent);animation:none; }
+  @keyframes olLatido { 0%, 100% { opacity:1; } 50% { opacity:.35; } }
+  .outlook-act-info { font-size:11px;color:var(--text3, var(--text2));text-align:center; }
 
   .legend-title { font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px; }
   .legend-item { display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13.5px;cursor:pointer;border-radius:6px;-webkit-app-region:no-drag; }
@@ -575,7 +577,7 @@
 
     <button class="today-btn" onclick="goToday()">Hoy</button>
     <div class="outlook-act" id="outlookAct">
-      <button class="today-btn" id="outlookActBtn" title="Trae ya las reuniones nuevas de Outlook">Actualizar Outlook</button>
+      <span class="outlook-act-punto"></span>
       <div class="outlook-act-info" id="outlookActInfo"></div>
     </div>
 
@@ -1471,27 +1473,26 @@ function cargarReuniones() {
 }
 ipcRenderer.on('reuniones-cambiadas', () => cargarReuniones());
 
-// 2.19: Outlook al momento. Al abrir el calendario o volver a él se trae Outlook si hace más
-// de 1 min de la última vez; el botón lo trae ya. Si cambia algo llega 'reuniones-cambiadas'.
+// 2.20: Outlook se pone al día solo, cada minuto (y al abrir el calendario o volver a él si hace
+// más de 20 s). Si cambia algo llega 'reuniones-cambiadas' y se repinta. Aquí solo se enseña
+// cuándo fue la última vez.
 function pintarOutlookAct(est) {
   const caja = document.getElementById('outlookAct'); if (!caja) return;
   caja.classList.toggle('si', !!(est && est.conectado));
   const info = document.getElementById('outlookActInfo');
   if (!est || !est.conectado) { info.textContent = ''; info.title = ''; return; }
-  if (est.error) { info.textContent = 'No se pudo traer'; info.title = est.error; return; }
-  info.title = '';
-  info.textContent = est.cuando ? 'Al día a las ' + new Date(est.cuando).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+  caja.classList.toggle('error', !!est.error);
+  if (est.error) { info.textContent = 'Outlook no responde'; caja.title = est.error; return; }
+  caja.title = 'Se pone al día solo, cada minuto';
+  info.textContent = est.cuando ? 'Outlook al día · ' + new Date(est.cuando).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : 'Outlook';
 }
-function actualizarOutlook(forzar) {
-  const btn = document.getElementById('outlookActBtn');
-  if (forzar && btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
-  return ipcRenderer.invoke('outlook-actualizar', { forzar: !!forzar }).then(pintarOutlookAct).catch(() => {})
-    .finally(() => { if (btn) { btn.disabled = false; btn.textContent = 'Actualizar Outlook'; } });
+function actualizarOutlook() {
+  return ipcRenderer.invoke('outlook-actualizar', {}).then(pintarOutlookAct).catch(() => {});
 }
-document.getElementById('outlookActBtn').addEventListener('click', () => actualizarOutlook(true));
-window.addEventListener('focus', () => actualizarOutlook(false));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizarOutlook(false); });
-actualizarOutlook(false);
+window.addEventListener('focus', () => actualizarOutlook());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizarOutlook(); });
+setInterval(() => { if (!document.hidden) actualizarOutlook(); }, 30000);   // la hora de «al día» no se queda vieja
+actualizarOutlook();
 
 // Descartar una sugerencia: deja de verse (las 500 últimas). Se deshace con Ctrl+Z y en
 // Ajustes → Calendario se pueden volver a ver todas.
