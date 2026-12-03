@@ -2679,7 +2679,8 @@ document.getElementById('selPizarra').addEventListener('change', async (e) => {
   }
   cambiarPizarra(v);
 });
-// Con la rueda encima del desplegable se pasa a la pizarra de al lado (sin dar la vuelta).
+// Con la rueda encima del desplegable se pasa a la pizarra de al lado; al llegar al final vuelve
+// a empezar (y al revés).
 let ruedaPizarraT = 0;
 document.addEventListener('wheel', (e) => {
   if (enCaja || !e.target.closest || !e.target.closest('.dd-btn[data-para="selPizarra"]')) return;
@@ -2687,8 +2688,9 @@ document.addEventListener('wheel', (e) => {
   if (!e.deltaY || Date.now() - ruedaPizarraT < 220) return;   // un salto por golpe de rueda
   ruedaPizarraT = Date.now();
   const ids = ['', ...pizarras().map(b => b.id)];
-  const i = ids.indexOf(pizarraVista()) + (e.deltaY > 0 ? 1 : -1);
-  if (i >= 0 && i < ids.length) cambiarPizarra(ids[i]);
+  if (ids.length < 2) return;
+  const i = (ids.indexOf(pizarraVista()) + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length;
+  cambiarPizarra(ids[i]);
 }, { passive: false });
 async function nuevaPizarra() {
   const name = await askText({ title: 'Pizarra nueva', text: 'Con sus propias notas y secciones', okLabel: 'Crear', placeholder: 'Por ejemplo: Cliente X, Ideas, Casa…', maxLength: 40 });
