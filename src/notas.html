@@ -255,7 +255,7 @@
   .vivo-linea { min-height:1.45em;border-radius:6px; }
   .vivo:focus, .vivo:focus-visible { outline:none; }
   /* 2.21: el desplegable de pizarras, junto al título */
-  .sel-pizarra { max-width:190px;min-width:120px; }
+  .sel-pizarra, .dd-btn[data-para="selPizarra"] { max-width:220px;min-width:130px; }
   .vivo.multi, .vivo.multi * { user-select:text;cursor:text; }   /* 2.19: varias líneas seleccionadas */
   .vivo-linea > div { min-height:1.45em; }
   .vivo-linea.activa { white-space:pre-wrap;line-height:1.45em;caret-color:var(--accent); }
@@ -2679,6 +2679,17 @@ document.getElementById('selPizarra').addEventListener('change', async (e) => {
   }
   cambiarPizarra(v);
 });
+// Con la rueda encima del desplegable se pasa a la pizarra de al lado (sin dar la vuelta).
+let ruedaPizarraT = 0;
+document.addEventListener('wheel', (e) => {
+  if (enCaja || !e.target.closest || !e.target.closest('.dd-btn[data-para="selPizarra"]')) return;
+  e.preventDefault();
+  if (!e.deltaY || Date.now() - ruedaPizarraT < 220) return;   // un salto por golpe de rueda
+  ruedaPizarraT = Date.now();
+  const ids = ['', ...pizarras().map(b => b.id)];
+  const i = ids.indexOf(pizarraVista()) + (e.deltaY > 0 ? 1 : -1);
+  if (i >= 0 && i < ids.length) cambiarPizarra(ids[i]);
+}, { passive: false });
 async function nuevaPizarra() {
   const name = await askText({ title: 'Pizarra nueva', text: 'Con sus propias notas y secciones', okLabel: 'Crear', placeholder: 'Por ejemplo: Cliente X, Ideas, Casa…', maxLength: 40 });
   if (!name || !name.trim()) return null;
