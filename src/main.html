@@ -249,6 +249,67 @@
   .confirm-backdrop { z-index:51; }
   .confirm-popup { width:320px;z-index:52; }
   .confirm-popup-text { font-size:13px;color:var(--text2);line-height:1.45;white-space:pre-line; }
+  /* ── Dashboard (2.22): sustituye a la lista de Recientes ─────────────────────── */
+  .dash { flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:12px;padding:2px 2px 8px;margin:0 -2px; }
+  .dash-top { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+  .dash-periodos { display:flex;gap:2px;padding:3px;border-radius:999px;background:var(--bg2); }
+  .dash-periodos button { border:none;background:none;color:var(--text2);font:inherit;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer; }
+  .dash-periodos button.on { background:var(--bg3);color:var(--text); }
+  .dash-nav { display:flex;align-items:center;gap:2px;margin-left:auto; }
+  .dash-nav button { width:26px;height:26px;border:none;border-radius:50%;background:var(--bg2);color:var(--text2);cursor:pointer;display:grid;place-items:center; }
+  .dash-nav button:hover:not(:disabled) { background:var(--bg3);color:var(--text); }
+  .dash-nav button:disabled { opacity:.35;cursor:default; }
+  .dash-rango { font-size:12px;color:var(--text2);min-width:118px;text-align:center;white-space:nowrap; }
+  .dash-kpis { display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:8px; }
+  @media (max-width: 520px) { .dash-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  .dash-kpi { background:var(--bg2);border-radius:14px;padding:10px 12px;min-width:0; }
+  .dash-kpi-t { font-size:10.5px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .dash-kpi-v { font-size:20px;font-weight:700;color:var(--text);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap; }
+  .dash-kpi-s { font-size:11px;color:var(--text2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .dash-card { background:var(--bg2);border-radius:16px;padding:12px 14px; }
+  .dash-card-t { display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px; }
+  .dash-card-t b { font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;font-weight:600; }
+  .dash-card-t span { font-size:11px;color:var(--text2); }
+  /* Barras por día: una sola serie, marcas finas con la punta redondeada */
+  .dash-dias { position:relative;height:120px;display:flex;align-items:flex-end;gap:2px;padding-left:30px; }
+  .dash-grid { position:absolute;left:30px;right:0;border-top:1px dashed color-mix(in srgb, var(--text) 10%, transparent);pointer-events:none; }
+  .dash-grid i { position:absolute;left:-30px;top:-7px;font-style:normal;font-size:10px;color:var(--text2);width:26px;text-align:right; }
+  .dash-dia { flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default;position:relative; }
+  .dash-dia .b { width:min(18px, 70%);border-radius:4px 4px 0 0;background:var(--accent);min-height:0;transition:height .45s cubic-bezier(.22,1,.36,1), opacity .15s; }
+  .dash-dia .b.cero { height:2px !important;background:color-mix(in srgb, var(--text) 12%, transparent); }
+  .dash-dia.hoy .b { box-shadow:0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
+  .dash-dias:hover .dash-dia .b { opacity:.55; }
+  .dash-dias .dash-dia:hover .b { opacity:1; }
+  .dash-ejes { display:flex;gap:2px;padding-left:30px;margin-top:5px; }
+  .dash-ejes span { flex:1;min-width:0;text-align:center;font-size:10px;color:var(--text2);white-space:nowrap;overflow:hidden; }
+  .dash-ejes span.hoy { color:var(--text);font-weight:700; }
+  /* Filas con barra horizontal (secciones y tareas) */
+  .dash-filas { display:flex;flex-direction:column;gap:7px; }
+  .dash-fila { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;cursor:default; }
+  .dash-fila.abre { cursor:pointer; }
+  .dash-fila-n { display:flex;align-items:center;gap:7px;min-width:0;font-size:12.5px;color:var(--text); }
+  .dash-fila-n .p { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+  .dash-fila-n .t { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .dash-fila-n .fl { flex-shrink:0;color:var(--text2);transition:transform .2s;display:inline-flex; }
+  .dash-fila.abierta .fl { transform:rotate(90deg); }
+  .dash-fila-v { font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right; }
+  .dash-fila-v small { color:var(--text2);font-size:11px;margin-left:5px; }
+  .dash-pista { grid-column:1 / -1;height:6px;border-radius:999px;background:color-mix(in srgb, var(--text) 7%, transparent);overflow:hidden; }
+  .dash-pista i { display:block;height:100%;border-radius:999px;transition:width .45s cubic-bezier(.22,1,.36,1); }
+  .dash-subs { display:flex;flex-direction:column;gap:6px;margin:2px 0 4px 15px;padding-left:10px;border-left:1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+  .dash-subs .dash-fila-n { font-size:12px;color:var(--text2); }
+  .dash-subs .dash-pista { height:4px; }
+  .dash-mas { border:none;background:none;color:var(--text2);font:inherit;font-size:11.5px;padding:2px 0;cursor:pointer;text-align:left; }
+  .dash-mas:hover { color:var(--text); }
+  .dash-vacio { font-size:12px;color:var(--text2);text-align:center;padding:16px 8px;line-height:1.5; }
+  .dash-tip { position:fixed;z-index:9000;pointer-events:none;background:color-mix(in srgb, var(--bg, #15151d) 92%, black);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(4px);transition:opacity .12s, transform .12s;max-width:240px; }
+  .dash-tip.on { opacity:1;transform:none; }
+  .dash-tip b { font-weight:700; }
+  .dash-tip span { color:var(--text2); }
+  .hero-reanudar { margin-top:8px;border:none;border-radius:999px;background:var(--bg3);color:var(--text);font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .hero-reanudar:hover { filter:brightness(1.12); }
+  .hero-reanudar:disabled { display:none; }
+
 </style>
 <!-- 2.8: estilo «Suave» (rediseño Mac). Va el último para mandar sobre lo de arriba. -->
 <link rel="stylesheet" href="mac.css">
@@ -302,7 +363,8 @@
   <div class="hero idle" id="heroCard">
     <div id="heroIdle">
       <div class="hero-idle-title">Nada en marcha</div>
-      <div class="hero-idle-text">Dale al play de una tarea de abajo y aparecerá aquí.</div>
+      <div class="hero-idle-text">Dale al play a una tarea (en Tareas o en el calendario) y aparecerá aquí.</div>
+      <button type="button" class="hero-reanudar" id="quickResume" onclick="reanudarUltima()"><span id="quickResumeText">Reanudar la última</span></button>
     </div>
     <div id="heroLive" class="hero-live" style="display:none">
       <!-- 2.8.5: arriba el estado; en medio, nombre y contador a la izquierda y la pausa a la
@@ -339,50 +401,36 @@
     </div>
   </div>
 
-  <div style="flex:1;min-height:0;display:flex;flex-direction:column;">
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex-wrap:wrap;gap:8px">
-      <div class="section-label" style="margin-bottom:0;display:flex;align-items:center;gap:8px">
-        <span>Recientes</span>
-        <button class="ver-todas" id="verTodasBtn" onclick="openGroups()" title="Ver todas las tareas">ver todas</button>
+  <!-- 2.22: Dashboard (antes, la lista de Recientes): en qué se van las horas -->
+  <div class="dash no-drag" id="dash">
+    <div class="dash-top">
+      <div class="dash-periodos" id="dashPeriodos">
+        <button type="button" data-p="dia">Hoy</button>
+        <button type="button" data-p="semana">Semana</button>
+        <button type="button" data-p="mes">Mes</button>
       </div>
-      <div class="filter-chips" id="panelFilter">
-        <button type="button" class="filter-chip active" data-filter="all" onclick="setPanelFilter('all')">Todas</button>
-        <button type="button" class="filter-chip" data-filter="ongoing" onclick="setPanelFilter('ongoing')">Recurrentes</button>
-        <button type="button" class="filter-chip" data-filter="oneShot" onclick="setPanelFilter('oneShot')">Puntuales</button>
-      </div>
-      <div class="back-row" style="margin:0;flex-wrap:wrap;row-gap:4px">
-        <span class="back-label" title="Si empezaste antes de darle al play, el tiempo cuenta desde entonces">Empezaste hace</span>
-        <input type="number" id="startBackMin" placeholder="0" min="0" max="600"
-          style="width:52px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:4px 7px;outline:none;-webkit-app-region:no-drag;text-align:center">
-        <span class="back-label">min</span>
-        <span class="back-label">o a las</span>
-        <input type="time" id="startBackTime"
-          style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:4px 7px;outline:none;-webkit-app-region:no-drag;color-scheme:dark">
+      <div class="dash-nav">
+        <button type="button" id="dashAntes" title="Anterior" aria-label="Anterior"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="dash-rango" id="dashRango"></span>
+        <button type="button" id="dashDespues" title="Siguiente" aria-label="Siguiente"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
       </div>
     </div>
-    <div class="tasks-list no-drag" id="tasksList">
-      <div class="empty-state">Sin tareas. Crea una abajo ↓</div>
+    <div class="dash-kpis" id="dashKpis"></div>
+    <div class="dash-card">
+      <div class="dash-card-t"><b id="dashDiasT">Horas por día</b><span id="dashDiasS"></span></div>
+      <div class="dash-dias" id="dashDias"></div>
+      <div class="dash-ejes" id="dashEjes"></div>
     </div>
-
-    <div class="quick-grid no-drag" id="quickGrid">
-      <button class="quick-btn nav-quick" onclick="openCalendar()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        <span>Calendario</span>
-      </button>
-      <button class="quick-btn nav-quick" onclick="openGroups()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        <span>Tareas</span>
-      </button>
-      <button class="quick-btn" id="quickResume" onclick="reanudarUltima()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-        <span id="quickResumeText">Reanudar la última</span>
-      </button>
-      <button class="quick-btn nav-quick" onclick="openSettings()">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Ajustes</span>
-      </button>
+    <div class="dash-card">
+      <div class="dash-card-t"><b>Por sección</b><span id="dashSecS"></span></div>
+      <div class="dash-filas" id="dashSecciones"></div>
+    </div>
+    <div class="dash-card">
+      <div class="dash-card-t"><b>Por tarea</b><span>Clic para ver sus subtareas</span></div>
+      <div class="dash-filas" id="dashTareas"></div>
     </div>
   </div>
+  <div class="dash-tip" id="dashTip"></div>
 
   <div class="new-task-area">
     <!-- 2.8.5: las dos acciones del pie, juntas en una fila (antes eran dos barras separadas). -->
@@ -880,84 +928,203 @@ function render(state) {
     lastMemoTaskId = null;
   }
 
-  const list = document.getElementById('tasksList');
-  // El Panel es acceso rápido, no el inventario: se enseñan las últimas que se han
-  // usado (la más reciente primero) y el resto se consulta en Tareas. La que está en
-  // marcha ya sale arriba en grande, así que aquí no se repite.
-  const ultimoUso = (t) => t.entries.reduce((max, e) => Math.max(max, e.start), 0);
-  // Recientes filtradas por tipo (en curso / puntual). La activa ya está en el hero.
-  const todas = visibleTasks
-    .filter(t => t.id !== state.activeTaskId)
-    .filter(t => panelFilter === 'all' || taskTypeOf(t) === panelFilter)
-    .sort((a, b) => ultimoUso(b) - ultimoUso(a));
-  const restantes = todas.slice(0, MAX_RECIENTES);
-  // 2.13: «ver todas» sale siempre que haya tareas que no se ven aquí: las de más de 8, pero
-  // también las guardadas en una sección y las archivadas por no usarse, que antes no contaban
-  // y parecía que faltaban tareas. Dice cuántas hay en total.
-  const verTodas = document.getElementById('verTodasBtn');
-  if (verTodas) {
-    const totalTareas = state.tasks.filter(t => !t.deleted).length;
-    const aLaVista = restantes.length + (active ? 1 : 0);
-    verTodas.classList.toggle('visible', totalTareas > aLaVista);
-    verTodas.textContent = `ver las ${totalTareas}`;
-    verTodas.title = `Aquí salen las que has usado hace poco. Las ${totalTareas} (también las guardadas en secciones) están en Tareas.`;
-  }
-  if (!restantes.length) {
-    const vacio = panelFilter === 'oneShot' ? 'No hay tareas puntuales recientes.'
-      : panelFilter === 'ongoing' ? 'No hay tareas en curso recientes.'
-      : (visibleTasks.length ? 'No has usado ninguna otra tarea últimamente.' : 'Sin tareas. Crea una abajo ↓');
-    list.innerHTML = `<div class="empty-state">${vacio}</div>`;
-    lastRenderedIds = null;
-    return;
-  }
-
-  // Agrupa en secciones cuando el filtro es "Todas" y hay de ambos tipos.
-  const ongoing = restantes.filter(t => taskTypeOf(t) === 'ongoing');
-  const oneshots = restantes.filter(t => taskTypeOf(t) === 'oneShot');
-  const showSections = panelFilter === 'all' && ongoing.length && oneshots.length;
-  // El tipo va en la clave: si una tarea cambia de sección hay que reconstruir. Antes,
-  // con secciones, se reconstruía SIEMPRE, y con un estado por segundo la lista se
-  // rehacía (y volvía a animar su entrada) sin parar, perdiendo lo que se estuviera
-  // escribiendo en una subtarea.
-  // También el nombre y las subtareas (id y nombre): updateRowContent solo refresca
-  // tiempos y estado, y las clausuras de buildRow/buildSubtasks guardan esos datos. Sin
-  // tiempos en la clave, el estado de cada segundo no reconstruye nada.
-  const firma = t => t.id + ':' + taskTypeOf(t) + ':' + t.name + ':' + (t.subtasks || []).map(s => s.id + '=' + s.name).join(';');
-  const flatIds = restantes.map(firma).join(',') + '|' + panelFilter + (showSections ? '|sec' : '');
-  const sameSet = lastRenderedIds === flatIds;
-  if (sameSet) {
-    restantes.forEach(t => {
-      const row = list.querySelector(`[data-task-id="${t.id}"]`);
-      if (row) updateRowContent(row, t, state);
-    });
-    return;
-  }
-
-  lastRenderedIds = flatIds;
-  const antesFilas = Mov.fotos(list, 'data-task-id');   // 2.11: las que ya estaban se deslizan a su sitio nuevo
-  list.innerHTML = '';
-  const appendSection = (label, arr) => {
-    if (!arr.length) return;
-    if (showSections) {
-      const head = document.createElement('div');
-      head.className = 'list-section-head';
-      head.innerHTML = '<span>' + label + '</span><span class="count">' + arr.length + '</span>';
-      list.appendChild(head);
-    }
-    arr.forEach(t => list.appendChild(buildRow(t, state)));
-  };
-  if (showSections) {
-    appendSection('Recurrentes', ongoing);
-    appendSection('Puntuales', oneshots);
-  } else {
-    restantes.forEach(t => list.appendChild(buildRow(t, state)));
-  }
-  Mov.flip(list, 'data-task-id', antesFilas);
+  renderDash(state);   // 2.22: el Dashboard (antes, la lista de Recientes)
 }
 
 // Sin ticker propio: con una tarea en marcha el proceso principal ya manda el estado
 // cada segundo (startTick). Contar también aquí pintaba dos veces por segundo y, con
 // una subtarea activa, el reloj daba saltos (sumaba a la tarea, no a la subtarea).
+
+
+// ── Dashboard (2.22) ─────────────────────────────────────────────────────────────
+// En qué se van las horas: hoy, una semana o un mes (y los anteriores con las flechas).
+// Todo sale de las entradas de las tareas; se recalcula cuando cambian o cada minuto.
+let dashPeriodo = (() => { try { const p = localStorage.getItem('dash.periodo'); return ['dia', 'semana', 'mes'].includes(p) ? p : 'semana'; } catch { return 'semana'; } })();
+let dashDesplaza = 0;   // 0 = el actual; -1 = el anterior…
+let dashFirma = '';
+const dashAbiertas = new Set();
+let dashTodasTareas = false;
+const DIAS_CORTOS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function dashHoras(ms) {
+  const min = Math.round(ms / 60000);
+  if (min < 60) return min + 'm';
+  const h = Math.floor(min / 60), m = min % 60;
+  return m ? h + 'h ' + String(m).padStart(2, '0') + 'm' : h + 'h';
+}
+function dashRango(periodo, desplaza) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (periodo === 'dia') { d.setDate(d.getDate() + desplaza); const fin = new Date(d); fin.setDate(fin.getDate() + 1); return { ini: d, fin }; }
+  if (periodo === 'semana') { d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * desplaza); const fin = new Date(d); fin.setDate(fin.getDate() + 7); return { ini: d, fin }; }
+  const ini = new Date(d.getFullYear(), d.getMonth() + desplaza, 1); const fin = new Date(ini.getFullYear(), ini.getMonth() + 1, 1); return { ini, fin };
+}
+function dashTextoRango(periodo, r, desplaza) {
+  if (periodo === 'dia') return desplaza === 0 ? 'Hoy' : desplaza === -1 ? 'Ayer' : r.ini.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  if (periodo === 'semana') { const u = new Date(r.fin - 86400000); return desplaza === 0 ? 'Esta semana' : r.ini.getDate() + (r.ini.getMonth() !== u.getMonth() ? ' ' + MESES[r.ini.getMonth()].slice(0, 3) : '') + ' – ' + u.getDate() + ' ' + MESES[u.getMonth()].slice(0, 3); }
+  const t = MESES[r.ini.getMonth()]; return (desplaza === 0 ? 'Este mes · ' : '') + t.charAt(0).toUpperCase() + t.slice(1) + (r.ini.getFullYear() !== new Date().getFullYear() ? ' ' + r.ini.getFullYear() : '');
+}
+// Lo que cae dentro de [a, b) de cada entrada (la que sigue en marcha, hasta ahora).
+function dashSolape(e, a, b, ahora) { return Math.max(0, Math.min(e.end == null ? ahora : e.end, b) - Math.max(e.start, a)); }
+function dashSumar(tasks, a, b, ahora) {
+  let total = 0; const porTarea = new Map();
+  tasks.forEach(t => (t.entries || []).forEach(e => {
+    const ms = dashSolape(e, a, b, ahora); if (!ms) return;
+    total += ms;
+    let x = porTarea.get(t.id); if (!x) { x = { t, ms: 0, subs: new Map() }; porTarea.set(t.id, x); }
+    x.ms += ms;
+    const sk = e.subId || ''; x.subs.set(sk, (x.subs.get(sk) || 0) + ms);
+  }));
+  return { total, porTarea };
+}
+function dashColorSeccion(g) {
+  const pal = g && g.palette && currentState && currentState.palettes ? currentState.palettes[g.palette] : null;
+  return (pal && pal.colors && pal.colors[0]) || '#8b93a7';
+}
+function dashTip(html, ev) {
+  const tip = document.getElementById('dashTip');
+  if (!html) { tip.classList.remove('on'); return; }
+  tip.innerHTML = html; tip.classList.add('on');
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 14, y = ev.clientY - h - 10;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 14;
+  if (y < 8) y = ev.clientY + 16;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const dashEsc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function dashConTip(el, html) {
+  el.addEventListener('pointermove', (e) => dashTip(typeof html === 'function' ? html() : html, e));
+  el.addEventListener('pointerleave', () => dashTip(null));
+}
+function dashFila(nombre, color, ms, total, opts) {
+  const f = document.createElement('div');
+  f.className = 'dash-fila' + (opts && opts.abre ? ' abre' : '') + (opts && opts.abierta ? ' abierta' : '');
+  const pct = total ? Math.round(ms / total * 100) : 0;
+  f.innerHTML = '<div class="dash-fila-n">' + (opts && opts.abre ? '<span class="fl"><svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 1l4 4-4 4"/></svg></span>' : '')
+    + '<span class="p" style="background:' + color + '"></span><span class="t"></span></div>'
+    + '<div class="dash-fila-v">' + dashHoras(ms) + '<small>' + pct + '%</small></div>'
+    + '<div class="dash-pista"><i style="width:0;background:' + color + '"></i></div>';
+  f.querySelector('.t').textContent = nombre;
+  requestAnimationFrame(() => { const i = f.querySelector('.dash-pista i'); if (i) i.style.width = Math.max(1.5, ms / ((opts && opts.max) || total || 1) * 100) + '%'; });
+  dashConTip(f, '<b>' + dashEsc(nombre) + '</b><br>' + dashHoras(ms) + ' <span>· ' + pct + '% del total</span>');
+  return f;
+}
+function renderDash(state, forzar) {
+  const dash = document.getElementById('dash'); if (!dash || !state) return;
+  const ahora = Date.now();
+  const r = dashRango(dashPeriodo, dashDesplaza);
+  const firma = [dashPeriodo, dashDesplaza, state.tasks.map(t => t.id + ':' + t.name + ':' + t.color + ':' + (t.groupId || '') + ':' + (t.entries || []).length + ':' + ((t.entries || []).slice(-1)[0] || {}).end).join('|'),
+    (state.groups || []).map(g => g.id + g.name + g.palette).join(), Math.floor(ahora / 60000), [...dashAbiertas].join(), dashTodasTareas].join('#');
+  if (!forzar && firma === dashFirma) return;
+  dashFirma = firma;
+  document.querySelectorAll('#dashPeriodos button').forEach(b => b.classList.toggle('on', b.dataset.p === dashPeriodo));
+  document.getElementById('dashRango').textContent = dashTextoRango(dashPeriodo, r, dashDesplaza);
+  document.getElementById('dashDespues').disabled = dashDesplaza >= 0;
+  const tasks = state.tasks || [];
+  const { total, porTarea } = dashSumar(tasks, r.ini.getTime(), r.fin.getTime(), ahora);
+  // El periodo anterior, hasta el mismo punto (si el actual va por la mitad, la mitad del anterior).
+  const rA = dashRango(dashPeriodo, dashDesplaza - 1);
+  const hasta = dashDesplaza === 0 ? rA.ini.getTime() + (ahora - r.ini.getTime()) : rA.fin.getTime();
+  const totalAntes = dashSumar(tasks, rA.ini.getTime(), Math.min(hasta, rA.fin.getTime()), ahora).total;
+
+  // Días (o horas, en «Hoy»)
+  const cubos = [];
+  if (dashPeriodo === 'dia') {
+    for (let h = 0; h < 24; h++) { const a = r.ini.getTime() + h * 3600000; cubos.push({ a, b: a + 3600000, eje: h % 3 === 0 ? String(h) : '', nombre: String(h).padStart(2, '0') + ':00 – ' + String(h + 1).padStart(2, '0') + ':00', hoy: dashDesplaza === 0 && new Date().getHours() === h }); }
+  } else {
+    for (let d = new Date(r.ini); d < r.fin; d.setDate(d.getDate() + 1)) {
+      const a = d.getTime(), b = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      cubos.push({ a, b, eje: dashPeriodo === 'semana' ? DIAS_CORTOS[(d.getDay() + 6) % 7] + ' ' + d.getDate() : (d.getDate() === 1 || d.getDate() % 5 === 0 ? String(d.getDate()) : ''),
+        nombre: d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }), hoy: a <= ahora && ahora < b });
+    }
+  }
+  cubos.forEach(c => { c.ms = 0; c.top = []; });
+  tasks.forEach(t => (t.entries || []).forEach(e => cubos.forEach(c => { const ms = dashSolape(e, c.a, c.b, ahora); if (ms) { c.ms += ms; const x = c.top.find(y => y.t === t); if (x) x.ms += ms; else c.top.push({ t, ms }); } })));
+  const conHoras = cubos.filter(c => c.ms > 0);
+  const diasHabiles = dashPeriodo === 'dia' ? 1 : Math.max(1, conHoras.length);
+
+  // KPIs
+  const diff = totalAntes ? Math.round((total - totalAntes) / totalAntes * 100) : null;
+  const antesTxt = dashPeriodo === 'dia' ? 'el día anterior' : dashPeriodo === 'semana' ? 'la semana anterior' : 'el mes anterior';
+  const kpis = [
+    ['Total', dashHoras(total), conHoras.length && dashPeriodo !== 'dia' ? conHoras.length + (conHoras.length === 1 ? ' día con horas' : ' días con horas') : ''],
+    dashPeriodo === 'dia' ? ['Ahora', state.activeTaskId ? 'En marcha' : 'En pausa', state.activeTaskId ? ((tasks.find(t => t.id === state.activeTaskId) || {}).name || '') : ''] : ['Media por día', dashHoras(total / diasHabiles), 'en días con horas'],
+    ['Tareas', String(porTarea.size), porTarea.size ? 'con tiempo' : ''],
+    ['Frente a antes', diff == null ? '—' : (diff > 0 ? '+' : '') + diff + '%', totalAntes ? 'antes: ' + dashHoras(totalAntes) : 'sin horas antes'],
+  ];
+  const kp = document.getElementById('dashKpis'); kp.innerHTML = '';
+  kpis.forEach(([t, v, s]) => { const d = document.createElement('div'); d.className = 'dash-kpi'; d.innerHTML = '<div class="dash-kpi-t"></div><div class="dash-kpi-v"></div><div class="dash-kpi-s"></div>'; d.children[0].textContent = t; d.children[1].textContent = v; d.children[2].textContent = s; d.title = t === 'Frente a antes' ? (totalAntes ? dashHoras(totalAntes) + ' ' + antesTxt : 'Sin horas ' + antesTxt) : s; kp.appendChild(d); });
+
+  // Barras por día
+  document.getElementById('dashDiasT').textContent = dashPeriodo === 'dia' ? 'Horas por hora' : 'Horas por día';
+  document.getElementById('dashDiasS').textContent = conHoras.length ? 'el que más: ' + dashHoras(Math.max(...cubos.map(c => c.ms))) : '';
+  const maxMs = Math.max(...cubos.map(c => c.ms), dashPeriodo === 'dia' ? 3600000 : 3600000 * 4);
+  const paso = dashPeriodo === 'dia' ? (maxMs > 2400000 ? 1800000 : 900000) : (maxMs > 8 * 3600000 ? 4 * 3600000 : 2 * 3600000);
+  const tope = Math.ceil(maxMs / paso) * paso;
+  const dias = document.getElementById('dashDias'); dias.innerHTML = '';
+  for (let v = paso; v <= tope; v += paso) { const g = document.createElement('div'); g.className = 'dash-grid'; g.style.bottom = (v / tope * 100) + '%'; g.innerHTML = '<i>' + (dashPeriodo === 'dia' ? Math.round(v / 60000) + 'm' : Math.round(v / 3600000) + 'h') + '</i>'; dias.appendChild(g); }
+  const ejes = document.getElementById('dashEjes'); ejes.innerHTML = '';
+  cubos.forEach(c => {
+    const col = document.createElement('div'); col.className = 'dash-dia' + (c.hoy ? ' hoy' : '');
+    const b = document.createElement('div'); b.className = 'b' + (c.ms ? '' : ' cero'); b.style.height = '0%';
+    col.appendChild(b); dias.appendChild(col);
+    requestAnimationFrame(() => { b.style.height = (c.ms / tope * 100) + '%'; });
+    const top = c.top.sort((x, y) => y.ms - x.ms).slice(0, 3);
+    dashConTip(col, '<b>' + dashEsc(c.nombre.charAt(0).toUpperCase() + c.nombre.slice(1)) + '</b><br>' + (c.ms ? dashHoras(c.ms) : 'Sin horas')
+      + top.map(x => '<br><span>' + dashEsc(x.t.name) + ' · ' + dashHoras(x.ms) + '</span>').join(''));
+    const e = document.createElement('span'); e.textContent = c.eje; if (c.hoy) e.className = 'hoy'; ejes.appendChild(e);
+  });
+
+  // Por sección
+  const secs = new Map();
+  porTarea.forEach(x => {
+    const g = x.t.archived && x.t.groupId ? (state.groups || []).find(y => y.id === x.t.groupId) : null;
+    const k = g ? g.id : '';
+    const s = secs.get(k) || { nombre: g ? g.name : 'Sin sección', color: g ? dashColorSeccion(g) : '#8b93a7', ms: 0 };
+    s.ms += x.ms; secs.set(k, s);
+  });
+  const ls = [...secs.values()].sort((a, b) => b.ms - a.ms);
+  const cs = document.getElementById('dashSecciones'); cs.innerHTML = '';
+  document.getElementById('dashSecS').textContent = ls.length ? ls.length + (ls.length === 1 ? ' sección' : ' secciones') : '';
+  if (!ls.length) cs.innerHTML = '<div class="dash-vacio">Sin horas en este periodo.</div>';
+  ls.forEach(s => cs.appendChild(dashFila(s.nombre, s.color, s.ms, total, { max: ls[0].ms })));
+
+  // Por tarea (las 8 primeras; el resto, con «ver todas»)
+  const lt = [...porTarea.values()].sort((a, b) => b.ms - a.ms);
+  const ct = document.getElementById('dashTareas'); ct.innerHTML = '';
+  if (!lt.length) ct.innerHTML = '<div class="dash-vacio">Cuando apuntes tiempo a una tarea, aquí verás cuánto se lleva cada una.</div>';
+  (dashTodasTareas ? lt : lt.slice(0, 8)).forEach(x => {
+    const subs = [...x.subs.entries()].filter(([k]) => k).length;
+    const abierta = dashAbiertas.has(x.t.id);
+    const f = dashFila(x.t.name + (x.t.deleted ? ' (borrada)' : ''), x.t.color || '#8b93a7', x.ms, total, { max: lt[0].ms, abre: subs > 0, abierta });
+    ct.appendChild(f);
+    if (subs) {
+      f.addEventListener('click', () => { if (dashAbiertas.has(x.t.id)) dashAbiertas.delete(x.t.id); else dashAbiertas.add(x.t.id); renderDash(currentState, true); });
+      if (abierta) {
+        const caja = document.createElement('div'); caja.className = 'dash-subs';
+        [...x.subs.entries()].sort((a, b) => b[1] - a[1]).forEach(([k, ms]) => {
+          const sub = k && (x.t.subtasks || []).find(s => s.id === k);
+          const nombre = k ? (sub ? sub.name : 'Subtarea borrada') : 'Sin subtarea';
+          caja.appendChild(dashFila(nombre, x.t.color || '#8b93a7', ms, x.ms, { max: x.ms }));
+        });
+        ct.appendChild(caja);
+      }
+    }
+  });
+  if (lt.length > 8) {
+    const m = document.createElement('button'); m.type = 'button'; m.className = 'dash-mas';
+    m.textContent = dashTodasTareas ? 'Ver solo las 8 primeras' : 'Ver las ' + lt.length;
+    m.onclick = () => { dashTodasTareas = !dashTodasTareas; renderDash(currentState, true); };
+    ct.appendChild(m);
+  }
+}
+document.querySelectorAll('#dashPeriodos button').forEach(b => b.addEventListener('click', () => {
+  dashPeriodo = b.dataset.p; dashDesplaza = 0; dashTodasTareas = false;
+  try { localStorage.setItem('dash.periodo', dashPeriodo); } catch {}
+  renderDash(currentState, true);
+}));
+document.getElementById('dashAntes').addEventListener('click', () => { dashDesplaza--; renderDash(currentState, true); });
+document.getElementById('dashDespues').addEventListener('click', () => { if (dashDesplaza < 0) { dashDesplaza++; renderDash(currentState, true); } });
+document.getElementById('dash').addEventListener('scroll', () => dashTip(null), { passive: true });
 
 let activeNoteDebounce = null;
 document.getElementById('activeNoteInput').addEventListener('input', () => {
@@ -1063,10 +1230,7 @@ function reanudarUltima() {
 
 function switchTask(taskId, subId) {
   flushActiveNote();   // no perder lo que se acabe de escribir en la nota al pausar/cambiar
-  const backMinutes = computeBackMinutes('startBackMin', 'startBackTime');
-  ipcRenderer.send('action', { type:'switch-task', payload:{ taskId, subId, backMinutes: backMinutes || undefined } });
-  document.getElementById('startBackMin').value = '';
-  document.getElementById('startBackTime').value = '';
+  ipcRenderer.send('action', { type:'switch-task', payload:{ taskId, subId } });
 }
 function openCalendar() { ipcRenderer.send('action', { type:'open-calendar' }); }
 function openSettings() { ipcRenderer.send('action', { type:'open-settings' }); }

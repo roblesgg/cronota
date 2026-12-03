@@ -207,7 +207,11 @@ De más sencillo a más complejo. Cada fase es una versión; las sencillas junta
   - Cada pizarra con sus notas, sus secciones, su forma de ordenar y su sitio en el mapa (los dos últimos, en este equipo).
   - Mover notas: menú de la nota → Más → «A otra pizarra» (o a una nueva). Si su sección era de la otra pizarra, se queda sin sección.
   - Viajan con la sincronización, las copias automáticas y exportar/restaurar copia (`pizarrasNotas`). Un recordatorio abre la nota en su pizarra. Lo que sale de la caja fuerte va a la Principal.
-- **Fase 10 · Dashboard en lugar del Panel (2.22)**: quitar la pestaña principal y poner el Dashboard (horas por tarea, subtarea y sección; hoy, semana y mes; repartos y tendencias). Pantalla nueva entera, con gráficos.
+- **Fase 10 · Dashboard en lugar del Panel (2.22)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
+  - La pestaña «Panel» pasa a «Dashboard» (dock y menú de la bandeja). Arriba sigue el contador del día y la tarea en marcha; en reposo, botón «Reanudar».
+  - Hoy / Semana / Mes con flechas para ir a periodos anteriores. Cifras: total, media por día (o «Ahora» en Hoy), tareas con tiempo y «Frente a antes» (el periodo anterior hasta el mismo punto).
+  - Barras por día (por hora en Hoy) con el detalle al pasar el ratón, reparto por sección y por tarea (las 8 primeras y «Ver las N»); una tarea con subtareas se despliega al pulsarla.
+  - Se quitan la lista de recientes, los filtros y «empezar hace X minutos». El Outlook del calendario se pone al día solo cada minuto, sin botón.
 - **Fase 11 · Modo ventanas en una sola ventana (2.23)**: los botones cambian el contenido y el tamaño de la misma ventana con animación, con botones propios de minimizar, maximizar y cerrar. Cambia cómo se crean y se gestionan las ventanas de la app.
 - **Fase 12 · Cronota para Claude (MCP)**: planificarla primero con Álvaro (qué puede leer y cambiar, qué pide confirmar, la caja fuerte nunca).
 - **Por estudiar, sin fecha**: reuniones de Outlook al instante de verdad (el retraso del calendario publicado es de Microsoft; mirar leer el Outlook de escritorio); «imputame» por dentro (móvil y dominios).

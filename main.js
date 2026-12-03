@@ -686,7 +686,7 @@ function buildTrayMenu() {
     { type: 'separator' },
     ...taskItems,
     { type: 'separator' },
-    { label: 'Panel', click: () => openMain() },
+    { label: 'Dashboard', click: () => openMain() },
     { label: 'Calendario', click: () => openCalendar() },
     { label: 'Tareas', click: () => openGroups() },
     { label: 'Notas', click: () => openNotas() },
