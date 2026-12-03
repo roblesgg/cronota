@@ -186,6 +186,28 @@ Hecha con tres revisiones a la vez: proceso principal, pantallas y repositorio.
 - [x] El iconito de Outlook (sugerencias y tarjetas añadidas) abre ese día en Outlook web. El evento exacto no se puede sin una app registrada en Azure.
 - [ ] **Pendiente que no es código**: vídeo de la ficha (ChatGPT) y probar la instalación desde la Store en un portátil de un compañero.
 
+### Plan por fases de lo pendiente (03-12-2026)
+
+De más sencillo a más complejo. Cada fase es una versión; las sencillas juntan varias cosas. El detalle de cada punto está en «Pendientes sueltos», justo debajo.
+
+- **Antes de nada**: enviar la **2.18.1** (arreglo de crear notas; paquete compilado, falta el envío 19 en Partner Center).
+- **Fase 7 · Retoques del día a día (2.19)**, todo pequeño y en sitios ya hechos:
+  - Notas: Ctrl + A selecciona toda la nota y la selección sigue entre líneas al arrastrar.
+  - Calendario: el tiempo que lleva en el hover de la tarjeta en marcha.
+  - «Añadir desde Outlook»: sin tarea elegida de antemano, con el título de la reunión a la vista, y «+ Nueva sección…» en el desplegable.
+  - Outlook más rápido (lo que depende de Cronota): descargar más a menudo, al abrir el calendario y un botón «Actualizar ahora».
+  - Las ventanas del descanso visual y del arranque con las letras de la app (quitar Montserrat).
+  - Ficha de la Store: quitar «sincronización opcional con el móvil».
+- **Fase 8 · Tareas cómodas y ventanitas propias (2.20)**:
+  - Tareas: clic derecho en una tarea → menú redondo (subtarea nueva, renombrar, color, sección, nota fija, archivar), como en el calendario.
+  - Cambiar los `alert` / `confirm` del sistema que quedan por las ventanitas de cristal de la app.
+- **Fase 9 · Varias pizarras de notas (2.21)**: pizarra principal y las que crees, cada una con sus notas, secciones, orden y vista; mover notas entre pizarras; renombrar y borrar. Toca datos, copias y sincronización.
+- **Fase 10 · Dashboard en lugar del Panel (2.22)**: quitar la pestaña principal y poner el Dashboard (horas por tarea, subtarea y sección; hoy, semana y mes; repartos y tendencias). Pantalla nueva entera, con gráficos.
+- **Fase 11 · Modo ventanas en una sola ventana (2.23)**: los botones cambian el contenido y el tamaño de la misma ventana con animación, con botones propios de minimizar, maximizar y cerrar. Cambia cómo se crean y se gestionan las ventanas de la app.
+- **Fase 12 · Cronota para Claude (MCP)**: planificarla primero con Álvaro (qué puede leer y cambiar, qué pide confirmar, la caja fuerte nunca).
+- **Por estudiar, sin fecha**: reuniones de Outlook al instante de verdad (el retraso del calendario publicado es de Microsoft; mirar leer el Outlook de escritorio); «imputame» por dentro (móvil y dominios).
+- **No es código**: vídeo de la ficha (ChatGPT), probar la instalación en el portátil de un compañero, probar «Sin avisos en llamadas» en una llamada de Teams, la clave de Web3Forms.
+
 ### Pendientes sueltos
 
 - **Notas · varias pizarras** (pedido por Álvaro el 25-11-2026): poder crear pizarras de notas para separar notas distintas. De serie está la **pizarra principal** (la general, la de ahora); luego se añaden las que quieras (con su nombre) y en cada una viven solo sus notas, **con sus propias secciones/categorías**, su forma de ordenar y su vista (zoom y posición). Es lo mismo que Notas ahora, pero separado por pizarras: un selector de pizarra arriba (como la caja fuerte, que ya es otra pizarra aparte), mover una nota a otra pizarra desde el menú redondo, renombrar y borrar pizarras (las notas de una pizarra borrada, ¿a la principal?). Las copias, la sincronización y los avisos de recordatorio, igual para todas.
