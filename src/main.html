@@ -308,7 +308,7 @@
   .dash-mas { border:none;background:none;color:var(--text2);font:inherit;font-size:11.5px;padding:2px 0;cursor:pointer;text-align:left; }
   .dash-mas:hover { color:var(--text); }
   .dash-vacio { font-size:12px;color:var(--text2);text-align:center;padding:16px 8px;line-height:1.5; }
-  .dash-tip { position:fixed;z-index:9000;pointer-events:none;background:color-mix(in srgb, var(--bg, #15151d) 92%, black);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(4px);transition:opacity .12s, transform .12s;max-width:240px; }
+  .dash-tip { white-space:normal;position:fixed;z-index:9000;pointer-events:none;background:color-mix(in srgb, var(--bg, #15151d) 92%, black);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:7px 10px;font-size:12px;line-height:1.4;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(4px);transition:opacity .12s, transform .12s;max-width:280px; }
   .dash-tip.on { opacity:1;transform:none; }
   .dash-tip b { font-weight:700; }
   .dash-tip span { color:var(--text2); }
@@ -1120,12 +1120,16 @@ function renderDash(state, forzar) {
     const col = document.createElement('div'); col.className = 'dash-dia' + (c.hoy ? ' hoy' : '');
     const b = document.createElement('div'); b.className = 'b' + (c.ms ? '' : ' cero'); b.style.height = '0%';
     // Trozos de abajo arriba: primero la tarea con más horas ese día; las pequeñas, juntas en «Otras».
-    const trozos = []; let otras = 0;
-    c.top.slice().sort((x, y) => y.ms - x.ms).forEach(x => { if (principales.includes(x.t)) trozos.push({ nombre: x.t.name, color: colorDe(x.t), ms: x.ms }); else otras += x.ms; });
-    if (otras) trozos.push({ nombre: 'Otras tareas', color: DASH_OTRAS, ms: otras });
+    const trozos = [], otras = { nombre: 'Otras tareas', color: DASH_OTRAS, ms: 0, lista: [] };
+    c.top.slice().sort((x, y) => y.ms - x.ms).forEach(x => { if (principales.includes(x.t)) trozos.push({ nombre: x.t.name, color: colorDe(x.t), ms: x.ms }); else { otras.ms += x.ms; otras.lista.push(x); } });
+    if (otras.ms) trozos.push(otras);
     const dia = c.nombre.charAt(0).toUpperCase() + c.nombre.slice(1);
+    const pct = (ms) => { const p = ms / c.ms * 100; return (p > 0 && p < 1 ? '<1' : Math.round(p)) + '%'; };
     trozos.forEach(x => { const i = document.createElement('i'); i.style.background = x.color; i.style.flex = '0 0 calc(' + (x.ms / c.ms * 100) + '% - 2px)';
-      dashConTip(i, '<b>' + dashEsc(x.nombre) + '</b><br>' + dashHoras(x.ms) + ' <span>· ' + dashEsc(dia) + ' (' + dashHoras(c.ms) + ' en total)</span>'); b.appendChild(i); });
+      // En «Otras», qué tareas lleva dentro (las 6 primeras), cada una con sus horas y su parte del total
+      const det = x.lista ? x.lista.slice(0, 6).map(y => '<br><span>' + dashEsc(y.t.name) + ' · ' + dashHoras(y.ms) + ' · ' + pct(y.ms) + '</span>').join('')
+        + (x.lista.length > 6 ? '<br><span>y ' + (x.lista.length - 6) + ' más</span>' : '') : '';
+      dashConTip(i, '<b>' + dashEsc(x.nombre) + '</b> ' + dashHoras(x.ms) + ' · ' + pct(x.ms) + '<br><span>' + dashEsc(dia) + ' · ' + dashHoras(c.ms) + ' en total</span>' + (det ? '<br>' + det : '')); b.appendChild(i); });
     col.appendChild(b); dias.appendChild(col);
     requestAnimationFrame(() => { b.style.height = (c.ms / tope * 100) + '%'; });
     if (!c.ms) dashConTip(col, '<b>' + dashEsc(dia) + '</b><br>Sin horas');
