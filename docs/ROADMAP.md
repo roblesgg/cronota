@@ -190,7 +190,7 @@ Hecha con tres revisiones a la vez: proceso principal, pantallas y repositorio.
 
 De más sencillo a más complejo. Cada fase es una versión; las sencillas juntan varias cosas. El detalle de cada punto está en «Pendientes sueltos», justo debajo.
 
-- **Antes de nada**: enviar la **2.18.1** (arreglo de crear notas; paquete compilado, falta el envío 19 en Partner Center).
+- **Envío 19 (03-12-2026)**: va todo junto como **2.19.0**: el arreglo de crear notas de la 2.18.1 (que no llegó a enviarse) y las fases 7 a 10. En la ficha, quitar «sincronización opcional con el móvil».
 - **Fase 7 · Retoques del día a día (2.19)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
   - ~~Notas: Ctrl + A selecciona toda la nota y la selección sigue entre líneas al arrastrar.~~ Copiar, cortar, pegar, borrar y escribir encima de lo seleccionado; doble clic elige la palabra.
   - ~~Calendario: el tiempo que lleva en el hover de la tarjeta en marcha.~~ «Lleva 1h 15m (desde las 12:41)».

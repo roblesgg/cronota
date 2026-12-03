@@ -246,6 +246,16 @@ const NOVEDADES_2_9 = {
 };
 
 const WHATS_NEW = {
+  '2.19.0': { title: 'Novedades de Cronota 2.19', steps: [
+    { icon:'bar', title:'Tu Dashboard',
+      text:'La pestaña principal ahora es un Dashboard: hoy, semana, mes o año, con el total, la media por día y en qué tareas y secciones se van tus horas. Pasa el ratón por las barras para ver el detalle.' },
+    { icon:'pencil', title:'Varias pizarras de notas',
+      text:'Crea pizarras para separar tus notas (trabajo, casa…) desde el desplegable junto al título, y cambia de una a otra con la rueda del ratón. Cada nota se puede mover a otra pizarra.' },
+    { icon:'calendar', title:'Outlook al día solo',
+      text:'Las reuniones de Outlook se ponen al día solas cada minuto. Al pulsar «Añadir» en una, su título va al buscador: si la tarea ya existe la encuentra, y si no, la creas desde ahí.' },
+    { icon:'cursor', title:'Menú rápido en Tareas',
+      text:'Clic derecho en una tarea para empezarla, ponerle una subtarea, cambiarle el nombre, el color o la sección, o eliminarla. Y en Notas, Ctrl + A selecciona toda la nota.' },
+  ] },
   '2.18.0': { title: 'Novedades de Cronota 2.18', steps: [
     { icon:'bell', title:'Se actualiza sola',
       text:'Cuando hay versión nueva, el aviso se queda hasta que actualizas o lo pospones. «Cerrar y actualizar» la descarga de la Store y vuelve a abrir Cronota; tu tarea sigue contando.' },
