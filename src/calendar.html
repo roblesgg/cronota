@@ -873,7 +873,8 @@ function sameDay(a,b) { return a.getFullYear()===b.getFullYear() && a.getMonth()
 function clamp(v,lo,hi) { return Math.max(lo, Math.min(hi, v)); }
 function snapHour(h) { return Math.round(h*4)/4; }
 function pad2(n) { return String(n).padStart(2,'0'); }
-function hourToHHMM(h) { const hh = Math.floor(h); const mm = Math.round((h-hh)*60); return `${pad2(hh)}:${pad2(mm)}`; }
+// 2.19: se redondea el total de minutos (antes 10:59:45 daba «10:60», que el campo de hora no acepta y quedaba vacío).
+function hourToHHMM(h) { const t = Math.min(Math.round(h * 60), 23 * 60 + 59); return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; }
 function hhmmToHour(str) { const [h,m] = (str||'0:0').split(':').map(Number); return h + m/60; }
 function dateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
 function formatDur(ms) {
