@@ -271,16 +271,22 @@
   .dash-card-t b { font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;font-weight:600; }
   .dash-card-t span { font-size:11px;color:var(--text2); }
   /* Barras por día: una sola serie, marcas finas con la punta redondeada */
-  .dash-dias { position:relative;height:120px;display:flex;align-items:flex-end;gap:2px;padding-left:30px; }
+  .dash-dias { position:relative;height:84px;display:flex;align-items:flex-end;gap:2px;padding-left:30px; }
   .dash-grid { position:absolute;left:30px;right:0;border-top:1px dashed color-mix(in srgb, var(--text) 10%, transparent);pointer-events:none; }
   .dash-grid i { position:absolute;left:-30px;top:-7px;font-style:normal;font-size:10px;color:var(--text2);width:26px;text-align:right; }
   .dash-dia { flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default;position:relative; }
-  .dash-dia .b { width:min(18px, 70%);border-radius:4px 4px 0 0;background:var(--accent);min-height:0;transition:height .45s cubic-bezier(.22,1,.36,1), opacity .15s; }
-  .dash-dia .b.cero { height:2px !important;background:color-mix(in srgb, var(--text) 12%, transparent); }
-  .dash-dia.hoy .b { box-shadow:0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
-  .dash-dias:hover .dash-dia .b { opacity:.55; }
-  .dash-dias .dash-dia:hover .b { opacity:1; }
-  .dash-ejes { display:flex;gap:2px;padding-left:30px;margin-top:5px; }
+  .dash-dia .b { width:min(18px, 70%);border-radius:4px 4px 0 0;min-height:0;display:flex;flex-direction:column-reverse;gap:2px;overflow:hidden;transition:height .45s cubic-bezier(.22,1,.36,1); }
+  .dash-dia .b i { display:block;flex-shrink:0;transition:opacity .15s; }
+  .dash-dia .b i:last-child { border-radius:4px 4px 0 0; }
+  .dash-dias:hover .dash-dia .b i { opacity:.45; }
+  .dash-dias .dash-dia .b i:hover { opacity:1; }
+  .dash-leyenda { display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:11px;color:var(--text2); }
+  .dash-leyenda span { display:inline-flex;align-items:center;gap:5px;max-width:160px;min-width:0; }
+  .dash-leyenda span em { font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+  .dash-leyenda i { width:8px;height:8px;border-radius:50%;flex-shrink:0; }
+  .dash-dia .b.cero { height:2px !important;background:color-mix(in srgb, var(--text) 12%, transparent);border-radius:1px; }
+  .dash-dia.hoy .b { box-shadow:0 0 0 2px var(--bg2), 0 0 0 3.5px color-mix(in srgb, var(--text) 45%, transparent); }
+    .dash-ejes { display:flex;gap:2px;padding-left:30px;margin-top:5px; }
   .dash-ejes span { flex:1;min-width:0;text-align:center;font-size:10px;color:var(--text2);white-space:nowrap;overflow:hidden; }
   .dash-ejes span.hoy { color:var(--text);font-weight:700; }
   /* Filas con barra horizontal (secciones y tareas) */
@@ -313,6 +319,27 @@
 </style>
 <!-- 2.8: estilo «Suave» (rediseño Mac). Va el último para mandar sobre lo de arriba. -->
 <link rel="stylesheet" href="mac.css">
+<style>
+  /* 2.22: en el Dashboard mandan los datos; la tarea en marcha va en una franja pequeña. */
+  #heroCard { padding:10px 12px 10px 16px;border-radius:14px;gap:0; }
+  #heroCard.idle { padding:9px 12px;flex-direction:row; }
+  #heroIdle { display:flex;align-items:center;gap:10px;width:100%;min-width:0; }
+  #heroIdle .hero-idle-title { font-size:12.5px;color:var(--text2);font-weight:600;white-space:nowrap; }
+  #heroIdle .hero-idle-text { display:none; }
+  #heroIdle .hero-reanudar { margin:0 0 0 auto;padding:5px 12px;font-size:12px; }
+  #heroLive.hero-live { display:grid;gap:0;grid-template-columns:auto minmax(0,1fr) auto auto auto;grid-template-areas:"dot name time ren pau" "notas notas notas notas notas";align-items:center;column-gap:10px;row-gap:8px; }
+  #heroLive .hero-top, #heroLive .hero-centro, #heroLive .hero-info { display:contents; }
+  #heroLive .hero-estado { grid-area:dot;font-size:0;letter-spacing:0;display:flex;align-items:center; }
+  #heroLive .hero-name { grid-area:name;font-size:13.5px;line-height:1.3;-webkit-line-clamp:1;text-align:left; }
+  #heroLive .hero-time { grid-area:time;font-size:17px;font-weight:700;line-height:1;letter-spacing:-.01em; }
+  #heroLive #heroRename { grid-area:ren;width:26px;height:26px; }
+  #heroLive .hero-btn.hero-pausa { grid-area:pau;width:32px;height:32px;min-width:32px;padding:0;border-radius:50%; }
+  #heroLive .hero-btn.hero-pausa svg { width:13px;height:13px; }
+  #heroLive .hero-notes { grid-area:notas;flex-direction:row;gap:8px; }
+  #heroLive .hero-notes > div { flex:1 1 0;min-width:0; }
+  #heroLive .hero-campo { gap:7px; }
+  #heroLive .hero-campo input { height:28px;padding:4px 9px;font-size:12px; }
+</style>
 </head>
 <body>
 <div class="app animate-in">
@@ -420,6 +447,7 @@
       <div class="dash-card-t"><b id="dashDiasT">Horas por día</b><span id="dashDiasS"></span></div>
       <div class="dash-dias" id="dashDias"></div>
       <div class="dash-ejes" id="dashEjes"></div>
+      <div class="dash-leyenda" id="dashLeyenda"></div>
     </div>
     <div class="dash-card">
       <div class="dash-card-t"><b>Por sección</b><span id="dashSecS"></span></div>
@@ -779,8 +807,8 @@ function renderHero(active) {
     ultimoHeroId = heroId;
   }
   card.classList.toggle('idle', !active);
-  idle.style.display = active ? 'none' : 'block';
-  live.style.display = active ? 'flex' : 'none';
+  idle.style.display = active ? 'none' : '';
+  live.style.display = active ? '' : 'none';
   if (!active) return;
 
   // Si hay una subtarea en marcha, manda ella: es lo que estás haciendo de verdad, y
@@ -963,8 +991,9 @@ function dashTextoRango(periodo, r, desplaza) {
   if (periodo === 'semana') { const u = new Date(r.fin - 86400000); return desplaza === 0 ? 'Esta semana' : r.ini.getDate() + (r.ini.getMonth() !== u.getMonth() ? ' ' + MESES[r.ini.getMonth()].slice(0, 3) : '') + ' – ' + u.getDate() + ' ' + MESES[u.getMonth()].slice(0, 3); }
   const t = MESES[r.ini.getMonth()]; return (desplaza === 0 ? 'Este mes · ' : '') + t.charAt(0).toUpperCase() + t.slice(1) + (r.ini.getFullYear() !== new Date().getFullYear() ? ' ' + r.ini.getFullYear() : '');
 }
-// Lo que cae dentro de [a, b) de cada entrada (la que sigue en marcha, hasta ahora).
-function dashSolape(e, a, b, ahora) { return Math.max(0, Math.min(e.end == null ? ahora : e.end, b) - Math.max(e.start, a)); }
+// Lo que cae dentro de [a, b) de cada entrada, y nunca más allá de ahora: la que sigue en marcha
+// cuenta hasta ahora y un bloque planificado para más tarde (p. ej. mañana) todavía no cuenta.
+function dashSolape(e, a, b, ahora) { return Math.max(0, Math.min(e.end == null ? ahora : e.end, b, ahora) - Math.max(e.start, a)); }
 function dashSumar(tasks, a, b, ahora) {
   let total = 0; const porTarea = new Map();
   tasks.forEach(t => (t.entries || []).forEach(e => {
@@ -1008,6 +1037,8 @@ function dashFila(nombre, color, ms, total, opts) {
   dashConTip(f, '<b>' + dashEsc(nombre) + '</b><br>' + dashHoras(ms) + ' <span>· ' + pct + '% del total</span>');
   return f;
 }
+const DASH_SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b'];
+const DASH_OTRAS = '#7d8496';
 function renderDash(state, forzar) {
   const dash = document.getElementById('dash'); if (!dash || !state) return;
   const ahora = Date.now();
@@ -1025,6 +1056,11 @@ function renderDash(state, forzar) {
   const rA = dashRango(dashPeriodo, dashDesplaza - 1);
   const hasta = dashDesplaza === 0 ? rA.ini.getTime() + (ahora - r.ini.getTime()) : rA.fin.getTime();
   const totalAntes = dashSumar(tasks, rA.ini.getTime(), Math.min(hasta, rA.fin.getTime()), ahora).total;
+
+  // Colores del reparto: las 5 tareas con más horas del periodo, cada una con un tono bien distinto
+  // (no el suyo: muchas tareas comparten azules); el resto, «Otras» en gris. Barras, leyenda y lista igual.
+  const principales = [...porTarea.values()].sort((a, b) => b.ms - a.ms).slice(0, 5).map(x => x.t);
+  const colorDe = (t) => { const k = principales.indexOf(t); return k < 0 ? DASH_OTRAS : DASH_SERIES[k]; };
 
   // Días (o horas, en «Hoy»)
   const cubos = [];
@@ -1066,13 +1102,22 @@ function renderDash(state, forzar) {
   cubos.forEach(c => {
     const col = document.createElement('div'); col.className = 'dash-dia' + (c.hoy ? ' hoy' : '');
     const b = document.createElement('div'); b.className = 'b' + (c.ms ? '' : ' cero'); b.style.height = '0%';
+    // Trozos de abajo arriba: primero la tarea con más horas ese día; las pequeñas, juntas en «Otras».
+    const trozos = []; let otras = 0;
+    c.top.slice().sort((x, y) => y.ms - x.ms).forEach(x => { if (principales.includes(x.t)) trozos.push({ nombre: x.t.name, color: colorDe(x.t), ms: x.ms }); else otras += x.ms; });
+    if (otras) trozos.push({ nombre: 'Otras tareas', color: DASH_OTRAS, ms: otras });
+    const dia = c.nombre.charAt(0).toUpperCase() + c.nombre.slice(1);
+    trozos.forEach(x => { const i = document.createElement('i'); i.style.background = x.color; i.style.flex = '0 0 calc(' + (x.ms / c.ms * 100) + '% - 2px)';
+      dashConTip(i, '<b>' + dashEsc(x.nombre) + '</b><br>' + dashHoras(x.ms) + ' <span>· ' + dashEsc(dia) + ' (' + dashHoras(c.ms) + ' en total)</span>'); b.appendChild(i); });
     col.appendChild(b); dias.appendChild(col);
     requestAnimationFrame(() => { b.style.height = (c.ms / tope * 100) + '%'; });
-    const top = c.top.sort((x, y) => y.ms - x.ms).slice(0, 3);
-    dashConTip(col, '<b>' + dashEsc(c.nombre.charAt(0).toUpperCase() + c.nombre.slice(1)) + '</b><br>' + (c.ms ? dashHoras(c.ms) : 'Sin horas')
-      + top.map(x => '<br><span>' + dashEsc(x.t.name) + ' · ' + dashHoras(x.ms) + '</span>').join(''));
+    if (!c.ms) dashConTip(col, '<b>' + dashEsc(dia) + '</b><br>Sin horas');
     const e = document.createElement('span'); e.textContent = c.eje; if (c.hoy) e.className = 'hoy'; ejes.appendChild(e);
   });
+  const ley = document.getElementById('dashLeyenda'); ley.innerHTML = '';
+  const conOtras = porTarea.size > principales.length;
+  principales.map(t => [t.name, colorDe(t)]).concat(conOtras ? [['Otras', DASH_OTRAS]] : []).forEach(([n, col]) => { const sp = document.createElement('span'); sp.innerHTML = '<i style="background:' + col + '"></i><em></em>'; sp.querySelector('em').textContent = n; sp.title = n; ley.appendChild(sp); });
+  ley.style.display = principales.length ? '' : 'none';
 
   // Por sección
   const secs = new Map();
@@ -1095,7 +1140,7 @@ function renderDash(state, forzar) {
   (dashTodasTareas ? lt : lt.slice(0, 8)).forEach(x => {
     const subs = [...x.subs.entries()].filter(([k]) => k).length;
     const abierta = dashAbiertas.has(x.t.id);
-    const f = dashFila(x.t.name + (x.t.deleted ? ' (borrada)' : ''), x.t.color || '#8b93a7', x.ms, total, { max: lt[0].ms, abre: subs > 0, abierta });
+    const f = dashFila(x.t.name + (x.t.deleted ? ' (borrada)' : ''), colorDe(x.t), x.ms, total, { max: lt[0].ms, abre: subs > 0, abierta });
     ct.appendChild(f);
     if (subs) {
       f.addEventListener('click', () => { if (dashAbiertas.has(x.t.id)) dashAbiertas.delete(x.t.id); else dashAbiertas.add(x.t.id); renderDash(currentState, true); });
@@ -1104,7 +1149,7 @@ function renderDash(state, forzar) {
         [...x.subs.entries()].sort((a, b) => b[1] - a[1]).forEach(([k, ms]) => {
           const sub = k && (x.t.subtasks || []).find(s => s.id === k);
           const nombre = k ? (sub ? sub.name : 'Subtarea borrada') : 'Sin subtarea';
-          caja.appendChild(dashFila(nombre, x.t.color || '#8b93a7', ms, x.ms, { max: x.ms }));
+          caja.appendChild(dashFila(nombre, colorDe(x.t), ms, x.ms, { max: x.ms }));
         });
         ct.appendChild(caja);
       }
