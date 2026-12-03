@@ -253,6 +253,8 @@
   .vivo.foco { border-color:color-mix(in srgb, var(--accent) 35%, transparent); }
   .vivo.vacio::before { content:attr(data-vacio);position:absolute;left:14px;top:12px;right:14px;color:var(--text3);font-size:13px;pointer-events:none; }
   .vivo-linea { min-height:1.45em;border-radius:6px; }
+  .vivo:focus, .vivo:focus-visible { outline:none; }
+  .vivo.multi, .vivo.multi * { user-select:text;cursor:text; }   /* 2.19: varias líneas seleccionadas */
   .vivo-linea > div { min-height:1.45em; }
   .vivo-linea.activa { white-space:pre-wrap;line-height:1.45em;caret-color:var(--accent); }
   /* Sin recuadro ni fondo en la línea que se escribe: se ve como cualquier editor */
@@ -1769,19 +1771,196 @@ function vivoActivar(i, x, y) {
   }
   vivoPintar([c, c]);
 }
+// ── 2.19: seleccionar varias líneas (arrastrando o con Ctrl + A) ─────────────
+// Solo una línea es editable cada vez, así que la selección del navegador no puede pasar de una a
+// otra. Para seleccionar varias, todas las líneas se pintan formateadas y la selección normal va por
+// encima («multi»); al escribir, borrar, cortar o pegar se pasa al texto con marcas (vivoPosEnBruto).
+// El arrastre lo lleva la página (también dentro de una línea), con desplazamiento al llegar al borde
+// y con la rueda mientras se arrastra.
+let vivoMulti = false, vivoArrastre = null, vivoAncla = null;   // vivoAncla: dónde empezó el arrastre, en bruto
+vivo.tabIndex = -1;
+const lineaDe = (nodo) => { const el = nodo && (nodo.nodeType === 1 ? nodo : nodo.parentElement); return el ? el.closest('.vivo-linea') : null; };
+// De la posición con marcas a la visible (la inversa de vivoPosEnBruto).
+function vivoPosVisible(bruto, pos) {
+  if (pos <= 0) return 0;
+  for (let v = 0; v <= bruto.length; v++) if (vivoPosEnBruto(bruto, v) >= pos) return v;
+  return bruto.length;
+}
+// El punto (nodo, desplazamiento) del texto bajo el ratón; fuera de las líneas, el más cercano.
+function puntoEnVivo(x, y) {
+  const ls = [...vivo.querySelectorAll('.vivo-linea')]; if (!ls.length) return null;
+  const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+  if (r && vivo.contains(r.startContainer) && lineaDe(r.startContainer)) return [r.startContainer, r.startOffset];
+  const pri = ls[0].getBoundingClientRect(), ult = ls[ls.length - 1].getBoundingClientRect();
+  if (y <= pri.top) return [ls[0], 0];
+  if (y >= ult.bottom) return [ls[ls.length - 1], ls[ls.length - 1].childNodes.length];
+  const el = ls.find(l => { const b = l.getBoundingClientRect(); return y >= b.top && y <= b.bottom; }) || ls[ls.length - 1];
+  return x <= el.getBoundingClientRect().left ? [el, 0] : [el, el.childNodes.length];
+}
+function entrarMulti() {
+  if (vivoActiva >= 0) { vivoActiva = -1; vivoPintar(); }
+  vivoMulti = true; vivo.classList.add('multi');
+  vivo.focus({ preventScroll: true });
+}
+function salirMulti() { vivoMulti = false; vivoAncla = null; vivo.classList.remove('multi'); }
+function vivoSeleccionarTodo() {
+  entrarMulti(); vivoAncla = null;
+  const r = document.createRange(); r.selectNodeContents(vivo);
+  const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+// La selección en el texto con marcas: [[línea, pos], [línea, pos]], en orden.
+function vivoRangoBruto() {
+  const s = window.getSelection(); if (!s.rangeCount) return null;
+  const r = s.getRangeAt(0);
+  const ls = vivo.querySelectorAll('.vivo-linea');
+  const conv = (nodo, off) => {
+    if (nodo === vivo) {   // entre líneas (Ctrl + A): principio de la línea off, o final de la última
+      if (off >= ls.length) { const i = ls.length - 1; return [i, vivoLineas[i].length]; }
+      return [Number(ls[off].dataset.i), 0];
+    }
+    if (vivoAncla && nodo === vivoAncla.nodo && off === vivoAncla.off) return [vivoAncla.i, vivoAncla.pos];   // justo donde se empezó
+    const el = lineaDe(nodo); if (!el || !vivo.contains(el)) return null;
+    const i = Number(el.dataset.i), bruto = vivoLineas[i];
+    const pr = document.createRange(); pr.selectNodeContents(el); pr.setEnd(nodo, off);
+    const vis = pr.toString().length, total = el.textContent.length;
+    if (vis <= 0) return [i, 0];                       // al principio: con su marca de lista
+    if (vis >= total) return [i, bruto.length];        // al final: hasta el último carácter
+    return [i, vivoPosEnBruto(bruto, vis)];
+  };
+  const a = conv(r.startContainer, r.startOffset), b = conv(r.endContainer, r.endOffset);
+  if (!a || !b) return null;
+  return (a[0] < b[0] || (a[0] === b[0] && a[1] <= b[1])) ? [a, b] : [b, a];
+}
+function vivoTextoSel() {
+  const rg = vivoRangoBruto(); if (!rg) return '';
+  const [[l1, p1], [l2, p2]] = rg;
+  if (l1 === l2) return vivoLineas[l1].slice(p1, p2);
+  return [vivoLineas[l1].slice(p1), ...vivoLineas.slice(l1 + 1, l2), vivoLineas[l2].slice(0, p2)].join('\n');
+}
+// Quita lo seleccionado y deja la línea donde estaba lo primero como la que se edita; da la posición.
+function vivoBorrarSel() {
+  const rg = vivoRangoBruto(); if (!rg) return null;
+  const [[l1, p1], [l2, p2]] = rg;
+  vivoLineas.splice(l1, l2 - l1 + 1, vivoLineas[l1].slice(0, p1) + vivoLineas[l2].slice(p2));
+  salirMulti(); vivoActiva = l1;
+  return p1;
+}
+function vivoMeterTexto(p, texto) {   // en la línea activa, en la posición p (puede traer saltos)
+  const l = vivoLineas[vivoActiva];
+  const partes = (l.slice(0, p) + texto + l.slice(p)).split('\n'), cola = l.length - p;
+  vivoLineas.splice(vivoActiva, 1, ...partes); vivoActiva += partes.length - 1;
+  const ult = vivoLineas[vivoActiva]; vivoPintar([ult.length - cola, ult.length - cola]);
+}
+function vivoTeclaMulti(e) {
+  const k = e.key, kl = k.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  const portapapeles = () => require('electron').clipboard;
+  if (ctrl && kl === 'a') { e.preventDefault(); vivoSeleccionarTodo(); return; }
+  if (ctrl && (kl === 'c' || kl === 'x')) {
+    e.preventDefault();
+    try { portapapeles().writeText(vivoTextoSel()); } catch {}
+    if (kl === 'x') { const p = vivoBorrarSel(); if (p != null) vivoPintar([p, p]); }
+    return;
+  }
+  if (ctrl && kl === 'v') {
+    e.preventDefault();
+    let img = null, t = '';
+    try { img = portapapeles().readImage(); t = portapapeles().readText().replace(/\r/g, ''); } catch {}
+    if (img && !img.isEmpty() && !t) { try { pegarImagenEnNota(new Blob([img.toPNG()], { type: 'image/png' })); } catch {} return; }
+    const p = vivoBorrarSel(); if (p != null) vivoMeterTexto(p, t);
+    return;
+  }
+  if (ctrl || e.altKey) return;
+  if (k === 'Escape' || k.startsWith('Arrow') || k === 'Home' || k === 'End') {
+    e.preventDefault(); e.stopPropagation();
+    const rg = vivoRangoBruto();
+    salirMulti();
+    const [l, p] = rg ? (['ArrowUp', 'ArrowLeft', 'Home'].includes(k) ? rg[0] : rg[1]) : [vivoLineas.length - 1, (vivoLineas[vivoLineas.length - 1] || '').length];
+    vivoActiva = l; vivoPintar([p, p]);
+    return;
+  }
+  if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); const p = vivoBorrarSel(); if (p != null) vivoPintar([p, p]); return; }
+  if (k === 'Enter') { e.preventDefault(); const p = vivoBorrarSel(); if (p != null) vivoMeterTexto(p, '\n'); return; }
+  if (k.length === 1) { e.preventDefault(); const p = vivoBorrarSel(); if (p != null) vivoMeterTexto(p, k); }
+}
+// El contenedor que hace scroll (para desplazarse al arrastrar hasta el borde).
+function scrollDeVivo() {
+  for (let el = vivo; el && el !== document.body; el = el.parentElement) {
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+  }
+  return null;
+}
+function vivoArrastrar(x, y) {
+  const a = vivoArrastre; if (!a) return;
+  a.x = x; a.y = y;
+  const p = puntoEnVivo(x, y); if (!p) return;
+  const act = vivoEl();
+  if (!a.multi && act && act.contains(p[0])) {   // dentro de la misma línea: selección normal
+    window.getSelection().setBaseAndExtent(a.nodo, a.off, p[0], p[1]);
+    return;
+  }
+  if (!a.multi) {   // pasa a otra línea: a seleccionar varias
+    if (Math.abs(y - a.y0) < 4 && Math.abs(x - a.x0) < 4) return;
+    const i = vivoActiva, bruto = vivoLineas[i];
+    a.multi = true;
+    entrarMulti();
+    const el = vivo.querySelector(`.vivo-linea[data-i="${i}"]`);
+    const [n, o] = puntoEn(el, vivoPosVisible(bruto, a.pos));
+    a.nodo = n; a.off = o;
+    vivoAncla = { nodo: n, off: o, i, pos: a.pos };
+  }
+  const q = puntoEnVivo(x, y); if (!q) return;
+  window.getSelection().setBaseAndExtent(a.nodo, a.off, q[0], q[1]);
+}
 vivo.addEventListener('mousedown', (e) => {
   const linea = e.target.closest('.vivo-linea');
-  if (linea && linea.classList.contains('activa')) return;   // dentro de la que editas: el cursor normal
-  e.preventDefault();
   const enlace = e.target.closest('a[data-url]');
-  if (enlace && e.button === 0) { try { require('electron').shell.openExternal(enlace.dataset.url); } catch {} return; }   // abre el enlace
-  if (linea) vivoActivar(Number(linea.dataset.i), e.clientX, e.clientY);
+  if (enlace && e.button === 0 && !(linea && linea.classList.contains('activa'))) { e.preventDefault(); try { require('electron').shell.openExternal(enlace.dataset.url); } catch {} return; }   // abre el enlace
+  if (e.button !== 0) { if (!(linea && linea.classList.contains('activa'))) e.preventDefault(); return; }
+  e.preventDefault();
+  if (vivoMulti) salirMulti();
+  if (e.detail >= 2 && linea && linea.classList.contains('activa')) {   // doble clic: la palabra
+    const s = window.getSelection();
+    const p = puntoEnVivo(e.clientX, e.clientY);
+    if (p) { s.collapse(p[0], p[1]); s.modify('move', 'backward', 'word'); s.modify('extend', 'forward', 'word'); }
+    return;
+  }
+  if (linea && linea.classList.contains('activa')) {   // en la que editas: el cursor donde se pincha
+    const p = puntoEnVivo(e.clientX, e.clientY);
+    linea.focus({ preventScroll: true });
+    if (p && linea.contains(p[0])) window.getSelection().collapse(p[0], p[1]);
+  } else if (linea) vivoActivar(Number(linea.dataset.i), e.clientX, e.clientY);
   else vivoActivar(vivoLineas.length - 1, null);   // en el hueco de abajo: al final
+  const act = vivoEl(), s = window.getSelection();
+  if (!act || !s.rangeCount || !act.contains(s.anchorNode)) return;
+  vivoArrastre = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, nodo: s.anchorNode, off: s.anchorOffset, pos: vivoSeleccion(act)[0], multi: false, scroller: scrollDeVivo(), timer: null };
+  const a = vivoArrastre;
+  // Al llegar al borde de arriba o de abajo, se desplaza solo (y la selección le sigue).
+  a.timer = setInterval(() => {
+    if (!a.scroller || vivoArrastre !== a) return;
+    const r = a.scroller.getBoundingClientRect(), m = 28;
+    const v = a.y < r.top + m ? -Math.ceil((r.top + m - a.y) / 3) : a.y > r.bottom - m ? Math.ceil((a.y - (r.bottom - m)) / 3) : 0;
+    if (v) { a.scroller.scrollTop += Math.max(-24, Math.min(24, v)); vivoArrastrar(a.x, a.y); }
+  }, 16);
+});
+window.addEventListener('mousemove', (e) => {
+  if (!vivoArrastre) return;
+  if (!(e.buttons & 1)) { clearInterval(vivoArrastre.timer); vivoArrastre = null; return; }
+  vivoArrastrar(e.clientX, e.clientY);
+});
+// Con la rueda mientras se arrastra, la selección sigue al ratón.
+document.addEventListener('scroll', () => { if (vivoArrastre) vivoArrastrar(vivoArrastre.x, vivoArrastre.y); }, true);
+window.addEventListener('mouseup', () => {
+  const a = vivoArrastre; if (!a) return;
+  clearInterval(a.timer); vivoArrastre = null;
+  // Arrastró a otra línea y volvió al punto de partida: nada seleccionado, se vuelve a editar ahí.
+  if (a.multi && window.getSelection().isCollapsed) { salirMulti(); vivoActivar(Number((lineaDe(puntoEnVivo(a.x, a.y)[0]) || {}).dataset?.i ?? vivoLineas.length - 1), a.x, a.y); }
 });
 vivo.addEventListener('focusin', () => vivo.classList.add('foco'));
 vivo.addEventListener('focusout', () => setTimeout(() => {
   if (vivo.contains(document.activeElement)) return;
   vivo.classList.remove('foco');
+  if (vivoMulti) salirMulti();   // 2.19
   if (vivoActiva >= 0) { vivoActiva = -1; vivoPintar(); }   // al salir, todo formateado
 }, 0));
 vivo.addEventListener('input', (e) => {
@@ -1825,7 +2004,9 @@ function siguienteMarca(l) {
   return { marca: m[0], sigue: sangria + '> ' };
 }
 vivo.addEventListener('keydown', (e) => {
+  if (vivoMulti) { vivoTeclaMulti(e); return; }   // 2.19: hay varias líneas seleccionadas
   const el = vivoEl(); if (!el) return;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); vivoSeleccionarTodo(); return; }   // 2.19: toda la nota
   const [a, b] = vivoSeleccion(el), l = vivoLineas[vivoActiva];
   if ((e.ctrlKey || e.metaKey) && ['b', 'i'].includes(e.key.toLowerCase())) { e.preventDefault(); MD_ACCIONES[e.key.toLowerCase()](); return; }
   if (e.key === 'Enter' && !e.shiftKey) {

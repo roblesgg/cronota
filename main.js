@@ -4578,6 +4578,12 @@ ipcMain.on('nube', (_e, p) => {
   }
   avisarNube();
 });
+// 2.19: el calendario pide traer Outlook al abrirse (si hace más de 1 min) o con «Actualizar».
+ipcMain.handle('outlook-actualizar', async (_e, opts) => {
+  if (!outlook) return { conectado: false };
+  try { await (opts && opts.forzar ? outlook.descargar() : outlook.refrescarSiViejo(60000)); } catch {}
+  return outlook.estado();
+});
 ipcMain.handle('outlook-estado', async (_e, opts) => {
   if (!outlook) return { conectado: false };
   if (opts && opts.probar) await outlook.descargar();

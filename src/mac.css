@@ -1243,7 +1243,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
 .new-task-area .btn-primary { background: var(--bg2); color: var(--text); }
 .new-task-area .btn-primary:hover { background: var(--bg3); }
 .new-task-area .btn-primary svg { color: var(--accent); }
-/* Montserrat es más ancha que la letra de antes: un punto menos en la lista para que los
+/* La letra de la app es más ancha que la de antes: un punto menos en la lista para que los
    nombres de las tareas no se partan en dos líneas a la primera. */
 .task-name { font-size: 13.5px; }
 

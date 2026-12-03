@@ -212,10 +212,21 @@ function crear({ carpeta, alCambiar, fetchFn }) {
   const copia = path.join(carpeta, 'outlook-calendario.ics');
   let texto = '';
   try { texto = fs.readFileSync(copia, 'utf8'); } catch {}
-  let url = null, temporizador = null, estado = { ok: !!texto, error: null, cuando: null };
+  let url = null, temporizador = null, estado = { ok: !!texto, error: null, cuando: null }, enCurso = null;
 
-  async function descargar() {
-    if (!url) return estado;
+  // 2.19: dos llamadas a la vez comparten la misma descarga.
+  function descargar() {
+    if (!url) return Promise.resolve(estado);
+    if (!enCurso) enCurso = bajar().finally(() => { enCurso = null; });
+    return enCurso;
+  }
+  // 2.19: al abrir el calendario o volver a él, solo si la última descarga tiene más de `ms`.
+  function refrescarSiViejo(ms) {
+    if (url && (!estado.cuando || Date.now() - estado.cuando > ms)) return descargar();
+    return Promise.resolve(estado);
+  }
+
+  async function bajar() {
     try {
       const r = await fetchFn(url, { headers: { Accept: 'text/calendar' } });
       if (!r.ok) throw new Error(`El servidor contestó ${r.status}`);
@@ -244,12 +255,13 @@ function crear({ carpeta, alCambiar, fetchFn }) {
       return;
     }
     descargar();
-    temporizador = setInterval(descargar, 15 * 60000);   // cada 15 min
+    temporizador = setInterval(descargar, 5 * 60000);   // cada 5 min (2.19; antes 15)
   }
 
   return {
     configurar,
     descargar,
+    refrescarSiViejo,
     estado: () => ({ ...estado, conectado: !!url }),
     reuniones: (desde, hasta) => (url && texto ? reunionesEntre(texto, desde, hasta) : []),
   };

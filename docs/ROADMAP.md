@@ -191,13 +191,13 @@ Hecha con tres revisiones a la vez: proceso principal, pantallas y repositorio.
 De más sencillo a más complejo. Cada fase es una versión; las sencillas juntan varias cosas. El detalle de cada punto está en «Pendientes sueltos», justo debajo.
 
 - **Antes de nada**: enviar la **2.18.1** (arreglo de crear notas; paquete compilado, falta el envío 19 en Partner Center).
-- **Fase 7 · Retoques del día a día (2.19)**, todo pequeño y en sitios ya hechos:
-  - Notas: Ctrl + A selecciona toda la nota y la selección sigue entre líneas al arrastrar.
-  - Calendario: el tiempo que lleva en el hover de la tarjeta en marcha.
-  - «Añadir desde Outlook»: sin tarea elegida de antemano, con el título de la reunión a la vista, y «+ Nueva sección…» en el desplegable.
-  - Outlook más rápido (lo que depende de Cronota): descargar más a menudo, al abrir el calendario y un botón «Actualizar ahora».
-  - Las ventanas del descanso visual y del arranque con las letras de la app (quitar Montserrat).
-  - Ficha de la Store: quitar «sincronización opcional con el móvil».
+- **Fase 7 · Retoques del día a día (2.19)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
+  - ~~Notas: Ctrl + A selecciona toda la nota y la selección sigue entre líneas al arrastrar.~~ Copiar, cortar, pegar, borrar y escribir encima de lo seleccionado; doble clic elige la palabra.
+  - ~~Calendario: el tiempo que lleva en el hover de la tarjeta en marcha.~~ «Lleva 1h 15m (desde las 12:41)».
+  - ~~«Añadir desde Outlook»: sin tarea elegida de antemano, con el título de la reunión a la vista, y «+ Nueva sección…» en el desplegable.~~ Si se guarda sin tarea, pide elegir una o crearla.
+  - ~~Outlook más rápido: descargar más a menudo, al abrir el calendario y un botón «Actualizar ahora».~~ Cada 5 min (antes 15), al abrir o volver al calendario si hace más de 1 min, y botón «Actualizar Outlook» bajo «Hoy» con la hora de la última vez.
+  - ~~Las ventanas del descanso visual y del arranque con las letras de la app.~~ El descanso pedía Zalando Sans sin cargarla (salía Segoe UI); el arranque no tiene texto. Montserrat ya no estaba en ningún sitio.
+  - Ficha de la Store: quitar «sincronización opcional con el móvil» (en el envío de la 2.19).
 - **Fase 8 · Tareas cómodas y ventanitas propias (2.20)**:
   - Tareas: clic derecho en una tarea → menú redondo (subtarea nueva, renombrar, color, sección, nota fija, archivar), como en el calendario.
   - Cambiar los `alert` / `confirm` del sistema que quedan por las ventanitas de cristal de la app.

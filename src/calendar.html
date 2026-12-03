@@ -69,6 +69,12 @@
     font-size:13px;padding:8px 0;border-radius:var(--radius-sm);cursor:pointer;
   }
   .today-btn:hover { background:var(--bg3); }
+  /* 2.19: traer Outlook ahora (solo se ve con el enlace ICS puesto) */
+  .outlook-act { display:none;flex-direction:column;align-items:stretch;gap:3px;margin-top:-4px; }
+  .outlook-act.si { display:flex; }
+  .outlook-act button { font-size:12px;padding:6px 0; }
+  .outlook-act button:disabled { opacity:.6;cursor:default; }
+  .outlook-act-info { font-size:11px;color:var(--text3, var(--text2));text-align:center;min-height:13px; }
 
   .legend-title { font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px; }
   .legend-item { display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13.5px;cursor:pointer;border-radius:6px;-webkit-app-region:no-drag; }
@@ -568,6 +574,10 @@
     </div>
 
     <button class="today-btn" onclick="goToday()">Hoy</button>
+    <div class="outlook-act" id="outlookAct">
+      <button class="today-btn" id="outlookActBtn" title="Trae ya las reuniones nuevas de Outlook">Actualizar Outlook</button>
+      <div class="outlook-act-info" id="outlookActInfo"></div>
+    </div>
 
     <div class="day-totals">
       <div class="legend-title" id="dayTotalsTitle">Tareas de hoy</div>
@@ -663,6 +673,10 @@
       <div style="display:flex;align-items:center;gap:8px">
         <span class="back-label" style="flex-shrink:0">Sección</span>
         <select id="popupNewTaskSection" style="flex:1"></select>
+      </div>
+      <div id="popupNuevaSeccionFila" style="display:none;align-items:center;gap:8px">
+        <input type="text" id="popupNuevaSeccionNombre" placeholder="Nombre de la sección nueva..." maxlength="60" style="flex:1">
+        <button type="button" class="popup-sub-btn" id="popupNuevaSeccionOk">Crear</button>
       </div>
       <div id="popupColorSection">
         <div class="color-row" id="popupColorPicker"></div>
@@ -1456,6 +1470,28 @@ function cargarReuniones() {
 }
 ipcRenderer.on('reuniones-cambiadas', () => cargarReuniones());
 
+// 2.19: Outlook al momento. Al abrir el calendario o volver a él se trae Outlook si hace más
+// de 1 min de la última vez; el botón lo trae ya. Si cambia algo llega 'reuniones-cambiadas'.
+function pintarOutlookAct(est) {
+  const caja = document.getElementById('outlookAct'); if (!caja) return;
+  caja.classList.toggle('si', !!(est && est.conectado));
+  const info = document.getElementById('outlookActInfo');
+  if (!est || !est.conectado) { info.textContent = ''; info.title = ''; return; }
+  if (est.error) { info.textContent = 'No se pudo traer'; info.title = est.error; return; }
+  info.title = '';
+  info.textContent = est.cuando ? 'Al día a las ' + new Date(est.cuando).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+}
+function actualizarOutlook(forzar) {
+  const btn = document.getElementById('outlookActBtn');
+  if (forzar && btn) { btn.disabled = true; btn.textContent = 'Actualizando…'; }
+  return ipcRenderer.invoke('outlook-actualizar', { forzar: !!forzar }).then(pintarOutlookAct).catch(() => {})
+    .finally(() => { if (btn) { btn.disabled = false; btn.textContent = 'Actualizar Outlook'; } });
+}
+document.getElementById('outlookActBtn').addEventListener('click', () => actualizarOutlook(true));
+window.addEventListener('focus', () => actualizarOutlook(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) actualizarOutlook(false); });
+actualizarOutlook(false);
+
 // Descartar una sugerencia: deja de verse (las 500 últimas). Se deshace con Ctrl+Z y en
 // Ajustes → Calendario se pueden volver a ver todas.
 // Icono de Outlook en pequeño (la «O» azul sobre el sobre), dibujado aquí.
@@ -1572,6 +1608,14 @@ ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
         : r.fin > ya ? 'Añadir desde Outlook · está pasando ahora' : 'Añadir desde Outlook';
       const nota = document.getElementById('popupNote');
       if (nota) { nota.value = r.titulo.slice(0, 500); try { autoGrowTextarea(nota); } catch {} }
+      // 2.19: sin ninguna tarea elegida de antemano (antes salía la última usada y su nombre tapaba
+      // el de la reunión). El título de la reunión se ve en el borrador y es el nombre que lleva
+      // «+ Nueva tarea» si se crea una con él.
+      popupCtx.reunionTitulo = r.titulo;
+      popupSelectedTaskId = null;
+      document.getElementById('popupNewTaskName').value = r.titulo.slice(0, 120);
+      renderTaskPicker(); updatePopupTaskMemo(null);
+      reapuntarPopup(pintarBorrador());
     });
     col.appendChild(b);
   });
@@ -1746,6 +1790,13 @@ function renderDayEntries(col, date) {
         (entry.subNameAtTime ? ` · ${entry.subNameAtTime}` : '');
       const memoTip = (task && (task.memo || '').trim()) ? ('\nTarea: ' + task.memo.trim()) : '';
       block.title = (entry.note ? (entryName + '\nNota: ' + entry.note) : entryName) + memoTip;
+      // 2.19: la que está en marcha dice también cuánto lleva (se calcula al pasar el ratón).
+      if (entry.end == null) {
+        const base = block.title;
+        const ponerLleva = () => { block.title = base + '\nLleva ' + formatDur(Date.now() - entry.start) + ' (desde las ' + new Date(entry.start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + ')'; };
+        block.addEventListener('mouseenter', ponerLleva);
+        block.addEventListener('mousemove', ponerLleva);
+      }
       const durMs = (entry.end || Date.now()) - entry.start;
       const noteIcon = entry.note
         ? `<svg class="tb-note-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H9l-5 5z"/></svg>`
@@ -1992,7 +2043,7 @@ function pintarBorrador() {
   const tarea = (currentState.tasks || []).find(t => t.id === popupSelectedTaskId);
   if (tarea) el.style.setProperty('--c', tarea.color);
   el.innerHTML = `<div class="tb-name"></div><div class="tb-time"><span class="tb-time-range">${hourToHHMM(borrador.lo)} - ${hourToHHMM(borrador.hi)}</span></div>`;
-  el.querySelector('.tb-name').textContent = tarea ? tarea.name : 'Nueva entrada';
+  el.querySelector('.tb-name').textContent = tarea ? tarea.name : (popupCtx && popupCtx.reunionTitulo) || 'Nueva entrada';   // 2.19: el de la reunión de Outlook
   col.appendChild(el);
   return el;
 }
@@ -2376,6 +2427,7 @@ function openCreatePopup(date, startHour, endHour) {
   document.getElementById('popupTaskPicker').style.display = '';
   document.getElementById('popupTaskSearch').value = '';
   document.getElementById('popupNewTaskName').value = '';
+  document.getElementById('popupNuevaSeccionFila').style.display = 'none';   // 2.19
   popupTareaAntesDeNueva = null;
   // Preseleccionada, la que se ha usado más recientemente: es la que casi siempre toca
   // repetir, y ahora coincide con la que sale primero en la lista.
@@ -2900,8 +2952,38 @@ function poblarPopupNewTaskSection() {
     opt.textContent = g.name;
     sel.appendChild(opt);
   });
-  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  // 2.19: crear una sección sin salir de aquí.
+  const nueva = document.createElement('option');
+  nueva.value = '__nueva__'; nueva.textContent = '+ Nueva sección…';
+  sel.appendChild(nueva);
+  const pendiente = seccionPendiente && ((currentState && currentState.groups) || []).find(g => g.name.toLowerCase() === seccionPendiente.toLowerCase());
+  if (pendiente) { sel.value = pendiente.id; seccionPendiente = null; }
+  else if (prev !== '__nueva__' && [...sel.options].some(o => o.value === prev)) sel.value = prev;
 }
+let seccionPendiente = null;   // la que se acaba de crear: se elige en cuanto llegue en el estado
+let seccionAntes = '';
+document.getElementById('popupNewTaskSection').addEventListener('focus', (e) => { if (e.target.value !== '__nueva__') seccionAntes = e.target.value; });
+document.getElementById('popupNewTaskSection').addEventListener('change', (e) => {
+  const fila = document.getElementById('popupNuevaSeccionFila');
+  if (e.target.value !== '__nueva__') { seccionAntes = e.target.value; fila.style.display = 'none'; return; }
+  e.target.value = seccionAntes;
+  fila.style.display = 'flex';
+  const inp = document.getElementById('popupNuevaSeccionNombre'); inp.value = '';
+  setTimeout(() => inp.focus(), 0);
+});
+function crearSeccionDesdePopup() {
+  const inp = document.getElementById('popupNuevaSeccionNombre');
+  const nombre = inp.value.trim(); if (!nombre) { inp.focus(); return; }
+  seccionPendiente = nombre;
+  document.getElementById('popupNuevaSeccionFila').style.display = 'none';
+  ipcRenderer.once('state', () => setTimeout(poblarPopupNewTaskSection, 0));
+  ipcRenderer.send('action', { type: 'create-group', payload: { name: nombre } });
+}
+document.getElementById('popupNuevaSeccionOk').addEventListener('click', crearSeccionDesdePopup);
+document.getElementById('popupNuevaSeccionNombre').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); crearSeccionDesdePopup(); }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); document.getElementById('popupNuevaSeccionFila').style.display = 'none'; }
+});
 
 function buildPopupColorPicker() {
   const cp = document.getElementById('popupColorPicker');
@@ -2961,6 +3043,8 @@ function savePopup() {
 
   if (popupMode === 'create') {
     if (popupCtx.reunionId && gotaCandidata && gotaCandidata.id === popupCtx.reunionId) gotaPendiente = { ...gotaCandidata, t: Date.now() };
+    // 2.19: desde Outlook no hay tarea elegida de antemano: hay que elegir una o crearla.
+    if (!popupSelectedTaskId && popupCtx.reunionId) { showAlertPopup('Elige una tarea o crea una nueva con «+ Nueva tarea»'); return; }
     if (popupSelectedTaskId === '__new__' || !popupSelectedTaskId) {
       const name = document.getElementById('popupNewTaskName').value.trim();
       if (!name) { showAlertPopup('Ponle un nombre a la tarea'); return; }

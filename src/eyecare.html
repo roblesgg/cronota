@@ -4,7 +4,11 @@
 <meta charset="UTF-8">
 <title>Descansa la vista</title>
 <style>
-
+  /* 2.19: la letra de la app (antes pedía Zalando Sans sin cargarla y salía Segoe UI). */
+  @font-face {
+    font-family: 'Zalando Sans'; font-style: normal; font-weight: 200 900; font-display: block;
+    src: url('../assets/fonts/zalando-sans-latin-variable.woff2') format('woff2');
+  }
 
   /* Todo se mide en --u, una unidad que fija el JS a partir del ancho real de la ventana
      (100 px de ancho = 1 px de --u), así el dibujo escala entero con el tamaño de Ajustes.
