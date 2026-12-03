@@ -1606,15 +1606,18 @@ ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
       const ya = Date.now();
       document.getElementById('popupTitle').textContent = r.inicio > ya ? 'Añadir desde Outlook · aún no ha empezado'
         : r.fin > ya ? 'Añadir desde Outlook · está pasando ahora' : 'Añadir desde Outlook';
+      // 2.19: ninguna tarea elegida de antemano (antes salía la última usada y su nombre tapaba
+      // el de la reunión) y el título de la reunión no va a la nota: se abre en «+ Nueva tarea»
+      // con ese título como nombre y la sección a la vista. Pulsando otra vez «+ Nueva tarea»
+      // se vuelve a la lista para meterla en una tarea que ya existe.
       const nota = document.getElementById('popupNote');
-      if (nota) { nota.value = r.titulo.slice(0, 500); try { autoGrowTextarea(nota); } catch {} }
-      // 2.19: sin ninguna tarea elegida de antemano (antes salía la última usada y su nombre tapaba
-      // el de la reunión). El título de la reunión se ve en el borrador y es el nombre que lleva
-      // «+ Nueva tarea» si se crea una con él.
+      if (nota) { nota.value = ''; try { autoGrowTextarea(nota); } catch {} }
       popupCtx.reunionTitulo = r.titulo;
       popupSelectedTaskId = null;
+      document.getElementById('popupTaskSearch').value = '';
       document.getElementById('popupNewTaskName').value = r.titulo.slice(0, 120);
       renderTaskPicker(); updatePopupTaskMemo(null);
+      alternarNuevaTarea(true);
       reapuntarPopup(pintarBorrador());
     });
     col.appendChild(b);
