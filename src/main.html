@@ -270,6 +270,13 @@
   .dash-card-t { display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px; }
   .dash-card-t b { font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;font-weight:600; }
   .dash-card-t span { font-size:11px;color:var(--text2); }
+  /* Cabecera de la gráfica en tres partes: título, «dónde estás ahora» en el centro y el máximo */
+  .dash-card-t3 { display:grid;grid-template-columns:1fr auto 1fr;align-items:center; }
+  .dash-card-t3 > span { text-align:right; }
+  .dash-ahora { font-style:normal;font-size:11.5px;color:var(--text);background:color-mix(in srgb, var(--text) 8%, transparent);border-radius:999px;padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%; }
+  .dash-ahora:empty { display:none; }
+  .dash-ahora small { color:var(--text2);font-size:11px;margin-left:6px; }
+  .dash-dia.actual { background:color-mix(in srgb, var(--text) 6%, transparent);border-radius:6px; }
   /* Barras por día: una sola serie, marcas finas con la punta redondeada */
   .dash-dias { position:relative;height:84px;display:flex;align-items:flex-end;gap:2px;padding-left:30px; }
   .dash-grid { position:absolute;left:30px;right:0;border-top:1px dashed color-mix(in srgb, var(--text) 10%, transparent);pointer-events:none; }
@@ -445,7 +452,7 @@
     </div>
     <div class="dash-kpis" id="dashKpis"></div>
     <div class="dash-card">
-      <div class="dash-card-t"><b id="dashDiasT">Horas por día</b><span id="dashDiasS"></span></div>
+      <div class="dash-card-t dash-card-t3"><b id="dashDiasT">Horas por día</b><em class="dash-ahora" id="dashAhora"></em><span id="dashDiasS"></span></div>
       <div class="dash-dias" id="dashDias"></div>
       <div class="dash-ejes" id="dashEjes"></div>
       <div class="dash-leyenda" id="dashLeyenda"></div>
@@ -1110,6 +1117,23 @@ function renderDash(state, forzar) {
   // Barras por día
   document.getElementById('dashDiasT').textContent = dashPeriodo === 'dia' ? 'Horas por hora' : dashPeriodo === 'anio' ? 'Horas por mes' : 'Horas por día';
   document.getElementById('dashDiasS').textContent = conHoras.length ? 'el que más: ' + dashHoras(Math.max(...cubos.map(c => c.ms))) : '';
+  let ahoraTxt = '';
+  cubos.forEach(c => { c.actual = false; });
+  if (dashDesplaza === 0 && dashPeriodo !== 'dia') {
+    let sel = [], horas = null;
+    if (dashPeriodo === 'mes') {
+      const sem = dashRango('semana', 0); sel = cubos.filter(c => c.a >= sem.ini.getTime() && c.a < sem.fin.getTime());
+      const u = new Date(sem.fin - 86400000);
+      horas = dashSumar(tasks, sem.ini.getTime(), sem.fin.getTime(), ahora).total;   // la semana entera, aunque empiece en el mes anterior
+      ahoraTxt = 'Esta semana · ' + sem.ini.getDate() + (sem.ini.getMonth() !== u.getMonth() ? ' ' + MESES[sem.ini.getMonth()].slice(0, 3) : '') + '–' + u.getDate() + ' ' + MESES[u.getMonth()].slice(0, 3);
+    } else {
+      sel = cubos.filter(c => c.hoy);
+      if (sel[0]) ahoraTxt = dashPeriodo === 'semana' ? 'Hoy · ' + new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric' }) : 'Este mes · ' + MESES[new Date().getMonth()].charAt(0).toUpperCase() + MESES[new Date().getMonth()].slice(1);
+    }
+    sel.forEach(c => { c.actual = true; });
+    if (ahoraTxt) ahoraTxt = dashEsc(ahoraTxt) + '<small>' + dashHoras(horas != null ? horas : sel.reduce((n, c) => n + c.ms, 0)) + '</small>';
+  }
+  document.getElementById('dashAhora').innerHTML = ahoraTxt;
   const maxMs = Math.max(...cubos.map(c => c.ms), 3600000 * ({ dia: 1, semana: 4, mes: 4, anio: 40 }[dashPeriodo]));
   const paso = [0.25, 0.5, 1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500].map(h => h * 3600000).find(p => Math.ceil(maxMs / p) <= 4) || 1000 * 3600000;
   const tope = Math.ceil(maxMs / paso) * paso;
@@ -1117,7 +1141,7 @@ function renderDash(state, forzar) {
   for (let v = paso; v <= tope; v += paso) { const g = document.createElement('div'); g.className = 'dash-grid'; g.style.bottom = (v / tope * 100) + '%'; g.innerHTML = '<i>' + (v < 3600000 ? Math.round(v / 60000) + 'm' : Math.round(v / 3600000 * 10) / 10 + 'h') + '</i>'; dias.appendChild(g); }
   const ejes = document.getElementById('dashEjes'); ejes.innerHTML = '';
   cubos.forEach(c => {
-    const col = document.createElement('div'); col.className = 'dash-dia' + (c.hoy ? ' hoy' : '');
+    const col = document.createElement('div'); col.className = 'dash-dia' + (c.hoy ? ' hoy' : '') + (c.actual && dashPeriodo === 'mes' ? ' actual' : '');
     const b = document.createElement('div'); b.className = 'b' + (c.ms ? '' : ' cero'); b.style.height = '0%';
     // Trozos de abajo arriba: primero la tarea con más horas ese día; las pequeñas, juntas en «Otras».
     const trozos = [], otras = { nombre: 'Otras tareas', color: DASH_OTRAS, ms: 0, lista: [] };
