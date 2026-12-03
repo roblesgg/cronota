@@ -2584,6 +2584,10 @@ function notas() {
 }
 function ponerNotas(l) { if (usandoCaja) cajaNotasMem = l; else state.notas = l; }
 function seccionesNotas() { if (!Array.isArray(state.seccionesNotas)) state.seccionesNotas = []; return state.seccionesNotas; }
+// 2.21: varias pizarras. La principal no está en la lista (pizarra null): las notas de antes siguen
+// en ella sin tocar nada. Cada nota y cada sección de notas lleva la pizarra donde está.
+function pizarrasNotas() { if (!Array.isArray(state.pizarrasNotas)) state.pizarrasNotas = []; return state.pizarrasNotas; }
+const pizarraValida = (id) => (id && pizarrasNotas().some(p => p.id === id) ? id : null);
 function limpiarNota(n, base) {
   const r = { ...(base || {}) };
   if (n.texto !== undefined) r.texto = String(n.texto || '').slice(0, 4000);
@@ -2606,6 +2610,7 @@ function limpiarNota(n, base) {
   if (n.adjuntos !== undefined) r.adjuntos = usandoCaja || !Array.isArray(n.adjuntos) ? [] : n.adjuntos.map(archivoLimpio).filter(Boolean).slice(0, 30);   // los demás archivos
   if (n.celda !== undefined) r.celda = n.celda && Number.isFinite(Number(n.celda.c)) && Number.isFinite(Number(n.celda.f)) ? { c: Math.max(0, Math.min(500, Math.round(n.celda.c))), f: Math.max(0, Math.min(2000, Math.round(n.celda.f))) } : null;   // cuadrícula libre
   if (n.orden !== undefined) r.orden = Number.isFinite(Number(n.orden)) ? Number(n.orden) : null;   // orden en las vistas ordenadas
+  if (n.pizarra !== undefined) r.pizarra = usandoCaja ? null : pizarraValida(n.pizarra);   // 2.21
   return r;
 }
 function archivoLimpio(a) {
@@ -2698,15 +2703,53 @@ function pegarNotas(lista) {
   });
   saveData(); broadcastState();
 }
-function vaciarHechas() {
-  ponerNotas(notas().filter(n => !n.hecha));
+function vaciarHechas(p) {
+  // 2.21: solo las de la pizarra que se ve (en la caja, todas las de la caja).
+  const enEsta = (n) => usandoCaja || !p || p.pizarra === undefined || (pizarraValida(n.pizarra) === pizarraValida(p.pizarra));
+  ponerNotas(notas().filter(n => !(n.hecha && enEsta(n))));
   saveData(); broadcastState();
 }
 function crearSeccionNotas(p) {
   const name = String((p && p.name) || '').trim().slice(0, 40);
   if (!name) return;
   const color = /^#[0-9a-fA-F]{6}$/.test(String(p.color || '')) ? p.color : TASK_COLORS[seccionesNotas().length % TASK_COLORS.length];
-  seccionesNotas().push({ id: 's' + Date.now().toString(36), name, color });
+  const s = { id: 's' + Date.now().toString(36), name, color };
+  const piz = pizarraValida(p.pizarra); if (piz) s.pizarra = piz;   // 2.21: cada pizarra, sus secciones
+  seccionesNotas().push(s);
+  saveData(); broadcastState();
+}
+
+// ── Pizarras de notas (2.21) ──────────────────────────────────────────────────────
+const nombrePizarra = (v) => String(v || '').trim().slice(0, 40);
+function crearPizarra(p) {
+  const name = nombrePizarra(p && p.name); if (!name) return;
+  const id = /^p[a-z0-9]{4,24}$/.test(String(p.id || '')) && !pizarrasNotas().some(x => x.id === p.id) ? p.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  pizarrasNotas().push({ id, name, creada: Date.now() });
+  saveData(); broadcastState();
+}
+function renombrarPizarra(p) {
+  const b = pizarrasNotas().find(x => x.id === (p && p.id)); const name = nombrePizarra(p && p.name);
+  if (!b || !name) return;
+  b.name = name; saveData(); broadcastState();
+}
+// Borrar una pizarra borra sus notas y sus secciones (Ctrl+Z lo trae todo de vuelta).
+function borrarPizarra(id) {
+  if (!pizarrasNotas().some(x => x.id === id)) return;
+  state.pizarrasNotas = pizarrasNotas().filter(x => x.id !== id);
+  state.notas = (state.notas || []).filter(n => n.pizarra !== id);
+  state.seccionesNotas = seccionesNotas().filter(s => s.pizarra !== id);
+  saveData(); broadcastState();
+}
+// Mover notas a otra pizarra: si su sección es de la pizarra de antes, se quedan sin sección.
+function notasAPizarra(p) {
+  const destino = pizarraValida(p && p.pizarra);
+  const ids = new Set(Array.isArray(p && p.ids) ? p.ids : []);
+  const secs = new Map(seccionesNotas().map(s => [s.id, pizarraValida(s.pizarra)]));
+  (state.notas || []).forEach(n => {
+    if (!ids.has(n.id)) return;
+    if (destino) n.pizarra = destino; else delete n.pizarra;
+    if (n.seccion && secs.get(n.seccion) !== destino) n.seccion = null;
+  });
   saveData(); broadcastState();
 }
 function editarSeccionNotas(p) {
@@ -3092,7 +3135,7 @@ function accionNota(type, payload) {
     case 'notas-borrar': borrarNotas(payload && payload.ids); return;
     case 'notas-editar': editarNotas(payload && payload.lista); return;
     case 'notas-pegar': pegarNotas(payload && payload.lista); return;
-    case 'notas-vaciar-hechas': vaciarHechas(); return;
+    case 'notas-vaciar-hechas': vaciarHechas(payload); return;
   }
 }
 const pilaCaja = [], pilaCajaRehacer = [];
@@ -3348,6 +3391,7 @@ function getSerializableState() {
     palettes: todasLasPaletas(),
     notas: state.notas || [],   // 2.16
     seccionesNotas: state.seccionesNotas || [],
+    pizarrasNotas: state.pizarrasNotas || [],   // 2.21
     cajaFuerte: cajaEstado(),
     avisosCalendario: state.avisosCalendario || [],   // 2.17
     cajaNotas: cajaClave && Array.isArray(cajaNotasMem) ? cajaNotasMem : null,   // solo abierta
@@ -3452,6 +3496,7 @@ const ACCIONES_DESHACIBLES = new Set([
   'restore-and-start-task', 'edit-entry', 'delete-entry', 'add-calendar-entry', 'archive-purge',
   'descartar-reunion', 'restaurar-descartadas',
   'nota-crear', 'nota-editar', 'nota-borrar', 'nota-mover', 'nota-duplicar', 'notas-mover', 'notas-borrar', 'notas-pegar', 'notas-editar', 'notas-vaciar-hechas', 'nota-seccion-crear', 'nota-seccion-editar', 'nota-seccion-borrar',
+  'pizarra-crear', 'pizarra-renombrar', 'pizarra-borrar', 'notas-a-pizarra',
 ]);
 const pilaDeshacer = [], pilaRehacer = [];
 let ultimaFoto = { type: null, t: 0 };
@@ -3985,6 +4030,10 @@ ipcMain.on('action', (event, { type, payload }) => {
     case 'nota-seccion-crear': crearSeccionNotas(payload); break;
     case 'nota-seccion-editar': editarSeccionNotas(payload); break;
     case 'nota-seccion-borrar': borrarSeccionNotas(payload && payload.id); break;
+    case 'pizarra-crear': crearPizarra(payload); break;   // 2.21
+    case 'pizarra-renombrar': renombrarPizarra(payload); break;
+    case 'pizarra-borrar': borrarPizarra(payload && payload.id); break;
+    case 'notas-a-pizarra': notasAPizarra(payload); break;
     case 'close-groups':
       if (settings.dockMode) dockNavigate('panel');
       else { if (groupsWin && !groupsWin.isDestroyed()) groupsWin.hide(); ensureSomeWindowVisible(); }
@@ -4066,7 +4115,7 @@ ipcMain.handle('export-backup', async (_e, extra) => {
     // Copia completa: todas las tareas (con su historial de fichajes, también las archivadas y
     // las borradas), los grupos, todos los ajustes y las preferencias que guardan las pantallas.
     const local = extra && extra.local && typeof extra.local === 'object' ? extra.local : {};
-    const payload = { cronotaBackup: true, version: 2, appVersion: app.getVersion(), exportedAt: new Date().toISOString(), tasks: state.tasks, groups: state.groups, outlookDescartadas: state.outlookDescartadas || [], notas: state.notas || [], seccionesNotas: state.seccionesNotas || [], cajaFuerte: state.cajaFuerte || null, settings, local };
+    const payload = { cronotaBackup: true, version: 2, appVersion: app.getVersion(), exportedAt: new Date().toISOString(), tasks: state.tasks, groups: state.groups, outlookDescartadas: state.outlookDescartadas || [], notas: state.notas || [], seccionesNotas: state.seccionesNotas || [], pizarrasNotas: state.pizarrasNotas || [], cajaFuerte: state.cajaFuerte || null, settings, local };
     fs.writeFileSync(filePath, JSON.stringify(payload, null, 2), 'utf8');
     // 2.16: los archivos de las notas, en una carpeta al lado con el mismo nombre.
     const usados = copias.ficherosEnNotas(state);
@@ -4142,6 +4191,7 @@ ipcMain.handle('apply-import-backup', async (_e, payload) => {
   });
   // 2.16: notas y secciones de notas: se añaden las que no hay (por id). La caja fuerte, solo si
   // aquí no hay ninguna (no se mezclan dos cajas cifradas con PIN distintos).
+  if (Array.isArray(raw.pizarrasNotas)) raw.pizarrasNotas.forEach(b => { if (b && b.id && b.name && !pizarrasNotas().some(x => x.id === b.id)) pizarrasNotas().push(b); });   // 2.21
   if (Array.isArray(raw.seccionesNotas)) raw.seccionesNotas.forEach(s => { if (s && s.id && !seccionesNotas().some(x => x.id === s.id)) seccionesNotas().push(s); });
   if (Array.isArray(raw.notas)) raw.notas.forEach(n => { if (n && n.id && !notas().some(x => x.id === n.id)) notas().push(n); });
   if (raw.cajaFuerte && raw.cajaFuerte.datos && !(state.cajaFuerte && state.cajaFuerte.datos)) state.cajaFuerte = raw.cajaFuerte;

@@ -202,7 +202,11 @@ De más sencillo a más complejo. Cada fase es una versión; las sencillas junta
   - ~~Tareas: clic derecho en una tarea → menú redondo.~~ Empezar o pausar, subtarea nueva, nombre y tipo, color (abre la paleta), sección (lista con «Sin sección», las secciones y «Sección nueva…»), nota fija y eliminar (con confirmación).
   - ~~Cambiar los `alert` / `confirm` del sistema.~~ `askAlert` y `askConfirm` en shared.js (mismo cristal que `askText`); quedaban en Ajustes (Outlook y copias) y en el Panel. Sigue nativo solo el aviso de main.js al elegir una carpeta de nube fuera de OneDrive o Drive.
   - De paso: el menú redondo se quita como mucho a los 0,4 s al cerrarse (si la ventana se escondía a mitad, se quedaba invisible en la página).
-- **Fase 9 · Varias pizarras de notas (2.21)**: pizarra principal y las que crees, cada una con sus notas, secciones, orden y vista; mover notas entre pizarras; renombrar y borrar. Toca datos, copias y sincronización.
+- **Fase 9 · Varias pizarras de notas (2.21)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
+  - Desplegable junto al título de Notas: Principal (la de siempre, con las notas de antes) y las que crees; «+ Pizarra nueva…», «Cambiar el nombre…» y «Borrar esta pizarra…» (se lleva sus notas y secciones; Ctrl+Z lo deshace).
+  - Cada pizarra con sus notas, sus secciones, su forma de ordenar y su sitio en el mapa (los dos últimos, en este equipo).
+  - Mover notas: menú de la nota → Más → «A otra pizarra» (o a una nueva). Si su sección era de la otra pizarra, se queda sin sección.
+  - Viajan con la sincronización, las copias automáticas y exportar/restaurar copia (`pizarrasNotas`). Un recordatorio abre la nota en su pizarra. Lo que sale de la caja fuerte va a la Principal.
 - **Fase 10 · Dashboard en lugar del Panel (2.22)**: quitar la pestaña principal y poner el Dashboard (horas por tarea, subtarea y sección; hoy, semana y mes; repartos y tendencias). Pantalla nueva entera, con gráficos.
 - **Fase 11 · Modo ventanas en una sola ventana (2.23)**: los botones cambian el contenido y el tamaño de la misma ventana con animación, con botones propios de minimizar, maximizar y cerrar. Cambia cómo se crean y se gestionan las ventanas de la app.
 - **Fase 12 · Cronota para Claude (MCP)**: planificarla primero con Álvaro (qué puede leer y cambiar, qué pide confirmar, la caja fuerte nunca).

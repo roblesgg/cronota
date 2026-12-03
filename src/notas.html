@@ -254,6 +254,8 @@
   .vivo.vacio::before { content:attr(data-vacio);position:absolute;left:14px;top:12px;right:14px;color:var(--text3);font-size:13px;pointer-events:none; }
   .vivo-linea { min-height:1.45em;border-radius:6px; }
   .vivo:focus, .vivo:focus-visible { outline:none; }
+  /* 2.21: el desplegable de pizarras, junto al título */
+  .sel-pizarra { max-width:190px;min-width:120px; }
   .vivo.multi, .vivo.multi * { user-select:text;cursor:text; }   /* 2.19: varias líneas seleccionadas */
   .vivo-linea > div { min-height:1.45em; }
   .vivo-linea.activa { white-space:pre-wrap;line-height:1.45em;caret-color:var(--accent); }
@@ -488,6 +490,7 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/><path d="M7 13h7M7 17h4"/></svg>
       <span id="titulo">Notas</span>
     </div>
+    <select id="selPizarra" class="sel-pizarra" title="Pizarra"></select>
     <button class="btn-pildora primaria" id="btnNueva" onclick="notaEnCentro()" title="Nota nueva (N). También: doble clic o clic derecho en el mapa">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>Nota</span>
@@ -644,20 +647,46 @@ const COLORES_NOTA = ['#f87171', '#fb923c', '#fbbf24', '#a3e635', '#34d399', '#2
 const URGENCIAS = { baja: 'Baja', media: 'Media', alta: 'Urgente' };
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let enCaja = false;   // 2.16: en la pizarra de la caja fuerte
+// 2.21: la pizarra que se ve ('' = la principal). Se recuerda en este equipo.
+let pizarraActual = (() => { try { return localStorage.getItem('notas.pizarra') || ''; } catch { return ''; } })();
+function pizarras() { return (currentState && currentState.pizarrasNotas) || []; }
+// La pizarra de una nota o sección ('' si es la principal o la suya ya no existe).
+function pizarraDe(x) { const id = x && x.pizarra; return id && pizarras().some(b => b.id === id) ? id : ''; }
+function pizarraVista() { return pizarraActual && pizarras().some(b => b.id === pizarraActual) ? pizarraActual : ''; }
+const clavePiz = (k) => { const b = pizarraVista(); return b ? k + '.' + b : k; };   // vista y modo, de cada pizarra
 // Dentro de la caja, lo que se hace con las notas (y Ctrl+Z) va marcado para que main lo cifre.
 const enviar = (type, payload) => {
   if (enCaja && /^(notas?-|undo$|redo$)/.test(type) && !/^nota-seccion/.test(type)) payload = { ...(payload || {}), caja: true };
+  else if (!enCaja) {
+    // 2.21: lo que se crea, va a la pizarra que se ve. Al pegar notas de otra pizarra, su
+    // sección de allí no vale aquí.
+    const piz = pizarraVista() || null;
+    if (type === 'nota-crear' || type === 'nota-seccion-crear' || type === 'notas-vaciar-hechas') payload = { ...(payload || {}), pizarra: piz };
+    if (type === 'notas-pegar' && payload && Array.isArray(payload.lista)) {
+      const aqui = new Set(seccionesTareas().map(x => x.id));
+      payload = { ...payload, lista: payload.lista.map(n => ({ ...n, pizarra: piz, seccion: n.seccion && aqui.has(n.seccion) ? n.seccion : null })) };
+    }
+  }
   ipcRenderer.send('action', { type, payload });
 };
-function notasActuales() { if (!currentState) return []; return (enCaja ? currentState.cajaNotas : currentState.notas) || []; }
+function notasActuales() {
+  if (!currentState) return [];
+  if (enCaja) return currentState.cajaNotas || [];
+  const b = pizarraVista();
+  return (currentState.notas || []).filter(n => pizarraDe(n) === b);   // 2.21: solo las de esta pizarra
+}
 
 const mapa = document.getElementById('mapa');
 const lienzo = document.getElementById('lienzo');
 
 // ── Vista del mapa (desplazamiento y zoom), recordada en este equipo ──────────
 let vista = { x: 40, y: 30, z: 1 };
-try { const v = JSON.parse(localStorage.getItem('notas.vista') || 'null'); if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)) vista = v; } catch {}
-let primeraVez = !(() => { try { return localStorage.getItem('notas.vista'); } catch { return null; } })();
+function leerVista() {
+  try { const v = JSON.parse(localStorage.getItem(clavePiz('notas.vista')) || 'null'); if (v && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)) return v; } catch {}
+  return null;
+}
+{ const v = leerVista(); if (v) vista = v; }
+let primeraVez = !leerVista();
 let quietoT = null;
 function moviendose(ms) {
   mapa.classList.add('moviendose');
@@ -670,7 +699,7 @@ function aplicarVista() {
   mapa.style.backgroundPosition = `${vista.x}px ${vista.y}px`;
   mapa.style.backgroundSize = `${24 * vista.z}px ${24 * vista.z}px`;
   clearTimeout(aplicarVista.t);
-  aplicarVista.t = setTimeout(() => { try { localStorage.setItem('notas.vista', JSON.stringify(vista)); } catch {} }, 400);
+  { const clave = clavePiz('notas.vista'); aplicarVista.t = setTimeout(() => { try { localStorage.setItem(clave, JSON.stringify(vista)); } catch {} }, 400); }
 }
 function zoomEn(d, cx, cy) {
   const r = mapa.getBoundingClientRect();
@@ -874,7 +903,15 @@ function aMapa(cx, cy) { const r = mapa.getBoundingClientRect(); return { x: (cx
 ipcRenderer.on('state', (_, s) => {
   const antes = currentState;
   currentState = s;
+  // 2.21: al abrir en una pizarra que no es la principal, su forma de ordenar y su sitio en el
+  // mapa (antes de llegar el estado no se sabía si esa pizarra existe).
+  if (!antes && pizarraVista()) {
+    modo = leerModo(); pintarModos();
+    const v = leerVista(); if (v) { vista = v; aplicarVista(); }
+    primeraVez = !v;
+  }
   if (enCaja) mostrarVista();
+  pintarPizarras();
   pintar();
   pintarBotonCaja();
   if (!antes && primeraVez) { primeraVez = false; setTimeout(() => encuadrar(false), 50); }
@@ -893,7 +930,9 @@ setTimeout(() => {
 // 2.16: las secciones son las de Tareas; su color, el primero de su paleta.
 // 2.18: las secciones de las notas son propias (se crean aquí), no las de Tareas.
 function seccionesTareas() {
-  return ((currentState && currentState.seccionesNotas) || []).map((s, i) => ({ id: s.id, name: s.name, color: s.color || COLORES_NOTA[(i * 5) % COLORES_NOTA.length] }));
+  const b = enCaja ? '' : pizarraVista();
+  return ((currentState && currentState.seccionesNotas) || []).map((s, i) => ({ id: s.id, name: s.name, color: s.color || COLORES_NOTA[(i * 5) % COLORES_NOTA.length], pizarra: pizarraDe(s) }))
+    .filter(s => s.pizarra === b);   // 2.21: cada pizarra, sus secciones
 }
 function seccionDe(id) { return seccionesTareas().find(s => s.id === id) || null; }
 // Las que aún no tienen sitio (vienen de antes del mapa) se colocan en rejilla.
@@ -1193,14 +1232,15 @@ function irse(el, luego, animar) { if (!animar || !el) { luego(); return; } el.c
 // Cada uno la ve como quiera en ese momento (se recuerda en este equipo). Las posiciones de
 // «sueltas» se guardan; las demás se calculan, y al cambiar las notas se deslizan a su sitio.
 const MODOS = ['libre', 'cuadricula', 'mosaico', 'filas', 'seccion', 'urgencia', 'fecha'];
-let modo = (() => { try { const m = localStorage.getItem('notas.modo'); return MODOS.includes(m) ? m : 'libre'; } catch { return 'libre'; } })();
+function leerModo() { try { const m = localStorage.getItem(clavePiz('notas.modo')) || localStorage.getItem('notas.modo'); return MODOS.includes(m) ? m : 'libre'; } catch { return 'libre'; } }
+let modo = leerModo();
 function pintarModos() { document.querySelectorAll('#modos button').forEach(b => b.classList.toggle('activo', b.dataset.m === modo)); }
 document.querySelectorAll('#modos button').forEach(b => b.onclick = () => cambiarModo(b.dataset.m));
 pintarModos();
 function cambiarModo(m) {
   if (!MODOS.includes(m) || m === modo) return;
   modo = m;
-  try { localStorage.setItem('notas.modo', m); } catch {}
+  try { localStorage.setItem(clavePiz('notas.modo'), m); } catch {}
   pintarModos();
   pintar();   // las tarjetas cambian un poco según la vista (en «Por sección» sin su etiqueta)
   colocar(true);
@@ -1530,6 +1570,7 @@ function menuNota(e, n) {
         { label: 'Duplicar', icon: IC.dup, run: () => enviar('nota-duplicar', { id: n.id }) },
         { label: 'Copiar texto', icon: IC.copiar, run: () => { try { require('electron').clipboard.writeText(n.texto); } catch {} } },
         { label: 'Añadir casilla', hint: 'Una línea [ ] al final', icon: IC.lista, run: () => abrirPopNotaConCasilla(n.id) },
+        ...(enCaja ? [] : [{ label: 'A otra pizarra', hint: 'Moverla', icon: IC.seccion, sub: () => menuAPizarra(idsDelMenu(n)) }]),
       ] }) },
     enCaja
       ? { label: 'Sacar de la caja', hint: 'Vuelve al mapa de notas', icon: IC.abierto, run: () => sacarDeCaja(idsDelMenu(n)) }
@@ -2594,6 +2635,88 @@ function atajosNotas(e) {
   return false;
 }
 
+// ── Pizarras (2.21) ───────────────────────────────────────────────────────────
+// Varias pizarras, cada una con sus notas, sus secciones, su forma de ordenar y su sitio en el
+// mapa. La principal es la de siempre. Se eligen en el desplegable de arriba, que también crea,
+// cambia el nombre y borra (borrar se lleva sus notas; Ctrl+Z las trae de vuelta).
+let firmaPizarras = '';
+function pintarPizarras() {
+  const sel = document.getElementById('selPizarra'); if (!sel) return;
+  sel.style.display = enCaja ? 'none' : '';
+  if (pizarraActual && currentState && !pizarras().some(b => b.id === pizarraActual)) cambiarPizarra('');   // la borraron (aquí o en otro PC)
+  const actual = pizarraVista();
+  const firma = JSON.stringify([pizarras().map(b => [b.id, b.name]), actual]);
+  if (firma === firmaPizarras) return;
+  firmaPizarras = firma;
+  const op = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };
+  sel.innerHTML = '';
+  const g1 = document.createElement('optgroup'); g1.label = 'Pizarras';
+  g1.appendChild(op('', 'Principal'));
+  pizarras().forEach(b => g1.appendChild(op(b.id, b.name)));
+  const g2 = document.createElement('optgroup'); g2.label = 'Opciones';
+  g2.appendChild(op('__nueva__', '+ Pizarra nueva…'));
+  if (actual) { g2.appendChild(op('__renombrar__', 'Cambiar el nombre…')); g2.appendChild(op('__borrar__', 'Borrar esta pizarra…')); }
+  sel.appendChild(g1); sel.appendChild(g2);
+  sel.value = actual;
+}
+document.getElementById('selPizarra').addEventListener('change', async (e) => {
+  const v = e.target.value, actual = pizarraVista();
+  e.target.value = actual;   // las opciones no se quedan elegidas
+  if (v === '__nueva__') { const id = await nuevaPizarra(); if (id) cambiarPizarra(id); return; }
+  if (v === '__renombrar__') {
+    const b = pizarras().find(x => x.id === actual); if (!b) return;
+    const name = await askText({ title: 'Nombre de la pizarra', value: b.name, okLabel: 'Guardar', maxLength: 40 });
+    if (name && name.trim()) enviar('pizarra-renombrar', { id: b.id, name: name.trim() });
+    return;
+  }
+  if (v === '__borrar__') {
+    const b = pizarras().find(x => x.id === actual); if (!b) return;
+    const n = (currentState.notas || []).filter(x => x.pizarra === b.id).length;
+    const ok = await askConfirm({ title: 'Borrar «' + b.name + '»', okLabel: 'Borrar',
+      text: (n ? 'Se borran también sus ' + (n === 1 ? 'nota' : n + ' notas') + ' y sus secciones.' : 'Está vacía.') + '\nCtrl+Z lo deshace.' });
+    if (ok) { cambiarPizarra(''); enviar('pizarra-borrar', { id: b.id }); }
+    return;
+  }
+  cambiarPizarra(v);
+});
+async function nuevaPizarra() {
+  const name = await askText({ title: 'Pizarra nueva', text: 'Con sus propias notas y secciones', okLabel: 'Crear', placeholder: 'Por ejemplo: Cliente X, Ideas, Casa…', maxLength: 40 });
+  if (!name || !name.trim()) return null;
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  enviar('pizarra-crear', { id, name: name.trim() });
+  // Se espera a que llegue en el estado para poder elegirla.
+  for (let i = 0; i < 40 && !pizarras().some(b => b.id === id); i++) await new Promise(r => setTimeout(r, 50));
+  return pizarras().some(b => b.id === id) ? id : null;
+}
+function cambiarPizarra(id) {
+  if (enCaja) return;
+  const nueva = id && pizarras().some(b => b.id === id) ? id : '';
+  if (nueva === pizarraVista() && nueva === pizarraActual) { pintarPizarras(); return; }
+  try { localStorage.setItem('notas.vista' + (pizarraVista() ? '.' + pizarraVista() : ''), JSON.stringify(vista)); } catch {}
+  pizarraActual = nueva;
+  try { localStorage.setItem('notas.pizarra', nueva); } catch {}
+  cerrarPopNota(); RadialMenu.close && RadialMenu.close();
+  seleccion.clear(); filtroSeccion = ''; busqueda = '';
+  const buscar = document.getElementById('buscar'); if (buscar) buscar.value = '';
+  modo = leerModo(); pintarModos();
+  const v = leerVista();
+  pintarPizarras();
+  pintar(true);
+  colocar(true);
+  if (v) { vista = v; aplicarVista(); } else setTimeout(() => encuadrar(false), 40);
+}
+// El submenú «A otra pizarra»: las demás, y una nueva.
+function menuAPizarra(ids) {
+  const actual = pizarraVista();
+  const mover = (dest) => { salenVolando(ids); setTimeout(() => enviar('notas-a-pizarra', { ids, pizarra: dest || null }), 220); seleccion.clear(); avisar((ids.length === 1 ? '1 nota' : ids.length + ' notas') + ' a «' + (dest ? (pizarras().find(b => b.id === dest) || {}).name : 'Principal') + '»'); };
+  return { kind: 'list', title: 'A otra pizarra', items: [
+    ...(actual ? [{ label: 'Principal', icon: IC.seccion, run: () => mover('') }] : []),
+    ...pizarras().filter(b => b.id !== actual).map(b => ({ label: b.name, icon: IC.seccion, run: () => mover(b.id) })),
+    { separator: true },
+    { label: 'Pizarra nueva…', icon: IC.plus, run: async () => { const id = await nuevaPizarra(); if (id) mover(id); } },
+  ] };
+}
+
 // ── Caja fuerte ───────────────────────────────────────────────────────────────
 // Lo de dentro solo pasa por aquí mientras está abierta: al cerrarse (a mano, a los 5 minutos,
 // al bloquear Windows) se borra de la página.
@@ -2610,11 +2733,17 @@ async function alternarCaja() {
   if (enCaja) caja('cerrar');
   enCaja = !enCaja;
   document.getElementById('titulo').textContent = enCaja ? 'Caja fuerte' : 'Notas';
+  firmaPizarras = ''; pintarPizarras();
   pintarBotonCaja();
   mostrarVista();
 }
 // Desde el aviso de un recordatorio: «Abrir» enseña esa nota (en el mapa normal).
-ipcRenderer.on('abrir-nota', (_, id) => { if (enCaja) alternarCaja(); setTimeout(() => abrirPopNota(id), 150); });
+ipcRenderer.on('abrir-nota', (_, id) => {
+  if (enCaja) alternarCaja();
+  const n = currentState && (currentState.notas || []).find(x => x.id === id);   // 2.21: en su pizarra
+  if (n && pizarraDe(n) !== pizarraVista()) cambiarPizarra(pizarraDe(n));
+  setTimeout(() => abrirPopNota(id), 150);
+});
 ipcRenderer.on('caja-cerrada', () => { if (currentState) currentState.cajaNotas = null; if (enCaja) mostrarVista(); });
 let vistaActual = 'mapa';
 function mostrarVista() {

@@ -40,7 +40,7 @@ function copiaDelDia(estado, ajustes, carpetaArchivos) {
     const fichero = path.join(dir, `cronota-copia-${fechaLocal(new Date())}.json`);
     if (fs.existsSync(fichero)) return false;
     // 2.14.1: también los ajustes y las sugerencias descartadas, como «Exportar copia».
-    const copia = { cronotaBackup: true, version: 2, exportedAt: new Date().toISOString(), tasks: estado.tasks || [], groups: estado.groups || [], outlookDescartadas: estado.outlookDescartadas || [], notas: estado.notas || [], seccionesNotas: estado.seccionesNotas || [], cajaFuerte: estado.cajaFuerte || null, settings: ajustes || undefined };
+    const copia = { cronotaBackup: true, version: 2, exportedAt: new Date().toISOString(), tasks: estado.tasks || [], groups: estado.groups || [], outlookDescartadas: estado.outlookDescartadas || [], notas: estado.notas || [], seccionesNotas: estado.seccionesNotas || [], pizarrasNotas: estado.pizarrasNotas || [], cajaFuerte: estado.cajaFuerte || null, settings: ajustes || undefined };
     escribirAtomico(fichero, JSON.stringify(copia, null, 2));
     // Los archivos de las notas, en una carpeta común de las copias (solo los que falten).
     copiarArchivosNotas(carpetaArchivos, path.join(dir, 'archivos de notas'), ficherosEnNotas(estado));
