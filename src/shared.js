@@ -439,7 +439,7 @@ function runTutorial(steps, onDone, windowName) {
 // reiniciar una tarea con otra nota) simplemente no hacía nada al pulsarlo.
 // Esta es la sustituta, con el aspecto de la app y disponible en todas las vistas.
 // Devuelve una promesa con el texto, o null si se cancela.
-function askText({ title, text, value = '', okLabel = 'Guardar', placeholder = '', maxLength = 200 }) {
+function askText({ title, text, value = '', okLabel = 'Guardar', placeholder = '', maxLength = 200, sinCampo = false, cancelLabel = 'Cancelar', soloOk = false }) {
   return new Promise((resolve) => {
     if (!document.getElementById('ask-text-styles')) {
       const st = document.createElement('style');
@@ -455,7 +455,7 @@ function askText({ title, text, value = '', okLabel = 'Guardar', placeholder = '
           box-shadow:0 20px 60px rgba(0,0,0,.55);-webkit-app-region:no-drag;
         }
         .ask-title { font-size:14px;font-weight:700;color:var(--text, #fff); }
-        .ask-text { font-size:12.5px;color:var(--text2, #999);line-height:1.45; }
+        .ask-text { font-size:12.5px;color:var(--text2, #999);line-height:1.45;white-space:pre-line; }
         .ask-input {
           background:var(--bg, #111);border:1px solid var(--border, #333);border-radius:9px;
           color:var(--text, #fff);font-family:inherit;font-size:13.5px;padding:9px 11px;outline:none;
@@ -481,19 +481,19 @@ function askText({ title, text, value = '', okLabel = 'Guardar', placeholder = '
     card.innerHTML = `
       <div class="ask-title"></div>
       ${text ? '<div class="ask-text"></div>' : ''}
-      <input type="text" class="ask-input">
+      ${sinCampo ? '' : '<input type="text" class="ask-input">'}
       <div class="ask-actions">
-        <button class="ask-btn ghost">Cancelar</button>
+        ${soloOk ? '' : '<button class="ask-btn ghost"></button>'}
         <button class="ask-btn primary"></button>
       </div>`;
     card.querySelector('.ask-title').textContent = title || '';
     if (text) card.querySelector('.ask-text').textContent = text;
     card.querySelector('.ask-btn.primary').textContent = okLabel;
+    if (!soloOk) card.querySelector('.ask-btn.ghost').textContent = cancelLabel;
 
     const input = card.querySelector('.ask-input');
-    input.value = value;
-    input.placeholder = placeholder;
-    input.maxLength = maxLength;
+    if (input) { input.value = value; input.placeholder = placeholder; input.maxLength = maxLength; }
+    const resultado = () => (sinCampo ? true : input.value);
 
     let cerrado = false;
     const cerrar = (res) => {
@@ -504,18 +504,26 @@ function askText({ title, text, value = '', okLabel = 'Guardar', placeholder = '
     };
     const onKey = (e) => {
       if (e.key === 'Escape') { e.stopPropagation(); cerrar(null); }
-      if (e.key === 'Enter' && document.activeElement === input) { e.preventDefault(); cerrar(input.value); }
+      if (e.key === 'Enter' && (sinCampo || document.activeElement === input)) { e.preventDefault(); cerrar(resultado()); }
     };
     document.addEventListener('keydown', onKey, true);
-    backdrop.onclick = () => cerrar(null);
-    card.querySelector('.ask-btn.ghost').onclick = () => cerrar(null);
-    card.querySelector('.ask-btn.primary').onclick = () => cerrar(input.value);
+    backdrop.onclick = () => cerrar(sinCampo && soloOk ? true : null);
+    if (!soloOk) card.querySelector('.ask-btn.ghost').onclick = () => cerrar(null);
+    card.querySelector('.ask-btn.primary').onclick = () => cerrar(resultado());
 
     document.body.appendChild(backdrop);
     document.body.appendChild(card);
-    input.focus();
-    input.select();
+    if (input) { input.focus(); input.select(); } else card.querySelector('.ask-btn.primary').focus();
   });
+}
+// 2.20: lo mismo sin campo de texto, en vez de alert() y confirm() del sistema (que en Windows
+// salen con el aspecto de Windows, bloquean la ventana y no siguen el tema de la app).
+// askConfirm → promesa con true (aceptar) o false; askAlert → promesa que se cumple al cerrarla.
+function askConfirm({ title, text, okLabel = 'Aceptar', cancelLabel = 'Cancelar' }) {
+  return askText({ title, text, okLabel, cancelLabel, sinCampo: true }).then(r => r === true);
+}
+function askAlert(text, title = 'Cronota') {
+  return askText({ title, text, okLabel: 'Entendido', sinCampo: true, soloOk: true }).then(() => {});
 }
 
 // ── Elegir a qué sitio imputar ───────────────────────────────────────────────

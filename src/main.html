@@ -1139,7 +1139,7 @@ function confirmArchive() {
   const isNew = select.value === '__new__';
   if (isNew) {
     const name = document.getElementById('archiveNewGroupName').value.trim();
-    if (!name) { alert('Ponle un nombre a la sección'); return; }
+    if (!name) { askAlert('Ponle un nombre a la sección', 'Sección'); return; }
     ipcRenderer.send('action', { type:'archive-task', payload:{ taskId: archivePopupTaskId, groupName: name } });
   } else {
     ipcRenderer.send('action', { type:'archive-task', payload:{ taskId: archivePopupTaskId, groupId: select.value } });

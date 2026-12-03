@@ -1583,7 +1583,7 @@ function esVinculoIcs(u) {
 }
 async function conectarOutlook() {
   const url = document.getElementById('outlookIcsUrl').value.trim();
-  if (!esVinculoIcs(url)) { alert('Pega el vínculo ICS completo (empieza por https:// y acaba en .ics).'); return; }
+  if (!esVinculoIcs(url)) { askAlert('Pega el vínculo ICS completo (empieza por https:// y acaba en .ics).', 'Vínculo de Outlook'); return; }
   ipcRenderer.send('action', { type:'set-setting', payload:{ key:'outlookIcsUrl', value: url } });
   document.getElementById('outlookEstado').textContent = 'Leyendo el calendario…';
   setTimeout(() => pintarEstadoOutlook(true), 300);
@@ -1825,7 +1825,7 @@ async function exportBackup() {
   try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); local[k] = localStorage.getItem(k); } } catch {}
   const r = await ipcRenderer.invoke('export-backup', { local });
   if (!r || r.canceled) return;
-  if (!r.ok) { alert('No se pudo exportar la copia: ' + (r.error || '')); return; }
+  if (!r.ok) { askAlert('No se pudo exportar la copia: ' + (r.error || ''), 'Copia de seguridad'); return; }
   showToast('Copia guardada');
 }
 
@@ -1835,8 +1835,10 @@ let importResolutions = {};
 async function importBackup() {
   const r = await ipcRenderer.invoke('import-backup');
   if (!r || r.canceled) return;
-  if (!r.ok) { alert('No se pudo leer la copia: ' + (r.error || '')); return; }
-  importWithSettings = !!r.hasSettings && confirm('La copia trae también tus ajustes (tema, barra, avisos, hora de salida...).\n\n¿Quieres restaurarlos? Cronota se reiniciará para aplicarlos.\n\nAceptar: tareas, historial y ajustes · Cancelar: solo tareas e historial');
+  if (!r.ok) { askAlert('No se pudo leer la copia: ' + (r.error || ''), 'Copia de seguridad'); return; }
+  importWithSettings = !!r.hasSettings && await askConfirm({ title: 'La copia trae también tus ajustes',
+    text: 'Tema, barra, avisos, hora de salida...\n\n¿Restaurarlos también? Cronota se reiniciará para aplicarlos.',
+    okLabel: 'Tareas y ajustes', cancelLabel: 'Solo tareas' });
   if (!r.conflicts.length) {
     const res = await ipcRenderer.invoke('apply-import-backup', { resolutions: {}, withSettings: importWithSettings });
     afterImport(res, `Copia restaurada · ${r.newCount} nueva(s)`);
@@ -1847,7 +1849,7 @@ async function importBackup() {
 
 let importWithSettings = false;
 function afterImport(res, msg) {
-  if (!res || !res.ok) { alert('No se pudo restaurar: ' + ((res && res.error) || '')); return; }
+  if (!res || !res.ok) { askAlert('No se pudo restaurar: ' + ((res && res.error) || ''), 'Copia de seguridad'); return; }
   if (res.restart) {
     try { Object.entries(res.local || {}).forEach(([k, v]) => { if (typeof v === 'string') localStorage.setItem(k, v); }); } catch {}
     showToast('Copia restaurada · reiniciando…');

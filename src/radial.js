@@ -42,11 +42,18 @@
       if (m.onClose) m.onClose();
     };
     if (inmediato) { quitar(); return Promise.resolve(); }
-    return Promise.all([
-      m.glass ? m.glass.salir(170) : Promise.resolve(),
-      m.listaGlass ? m.listaGlass.salir(140) : Promise.resolve(),
-      new Promise((r) => setTimeout(r, 170)),
-    ]).then(quitar);
+    // 2.20: como mucho 400 ms. Si la ventana se esconde a mitad, la animación del cristal no
+    // acaba nunca y el disco se quedaba en la página, invisible, con sus botones.
+    let quitado = false;
+    const quitarUnaVez = () => { if (!quitado) { quitado = true; quitar(); } };
+    return Promise.race([
+      Promise.all([
+        m.glass ? m.glass.salir(170) : Promise.resolve(),
+        m.listaGlass ? m.listaGlass.salir(140) : Promise.resolve(),
+        new Promise((r) => setTimeout(r, 170)),
+      ]),
+      new Promise((r) => setTimeout(r, 400)),
+    ]).then(quitarUnaVez);
   }
 
   // Ángulo de cada opción: empezando arriba y en el sentido de las agujas del reloj.

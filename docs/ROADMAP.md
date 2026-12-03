@@ -198,9 +198,10 @@ De más sencillo a más complejo. Cada fase es una versión; las sencillas junta
   - ~~Outlook más rápido: descargar más a menudo, al abrir el calendario y un botón «Actualizar ahora».~~ Cada 5 min (antes 15), al abrir o volver al calendario si hace más de 1 min, y botón «Actualizar Outlook» bajo «Hoy» con la hora de la última vez.
   - ~~Las ventanas del descanso visual y del arranque con las letras de la app.~~ El descanso pedía Zalando Sans sin cargarla (salía Segoe UI); el arranque no tiene texto. Montserrat ya no estaba en ningún sitio.
   - Ficha de la Store: quitar «sincronización opcional con el móvil» (en el envío de la 2.19).
-- **Fase 8 · Tareas cómodas y ventanitas propias (2.20)**:
-  - Tareas: clic derecho en una tarea → menú redondo (subtarea nueva, renombrar, color, sección, nota fija, archivar), como en el calendario.
-  - Cambiar los `alert` / `confirm` del sistema que quedan por las ventanitas de cristal de la app.
+- **Fase 8 · Tareas cómodas y ventanitas propias (2.20)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
+  - ~~Tareas: clic derecho en una tarea → menú redondo.~~ Empezar o pausar, subtarea nueva, nombre y tipo, color (abre la paleta), sección (lista con «Sin sección», las secciones y «Sección nueva…»), nota fija y eliminar (con confirmación).
+  - ~~Cambiar los `alert` / `confirm` del sistema.~~ `askAlert` y `askConfirm` en shared.js (mismo cristal que `askText`); quedaban en Ajustes (Outlook y copias) y en el Panel. Sigue nativo solo el aviso de main.js al elegir una carpeta de nube fuera de OneDrive o Drive.
+  - De paso: el menú redondo se quita como mucho a los 0,4 s al cerrarse (si la ventana se escondía a mitad, se quedaba invisible en la página).
 - **Fase 9 · Varias pizarras de notas (2.21)**: pizarra principal y las que crees, cada una con sus notas, secciones, orden y vista; mover notas entre pizarras; renombrar y borrar. Toca datos, copias y sincronización.
 - **Fase 10 · Dashboard en lugar del Panel (2.22)**: quitar la pestaña principal y poner el Dashboard (horas por tarea, subtarea y sección; hoy, semana y mes; repartos y tendencias). Pantalla nueva entera, con gráficos.
 - **Fase 11 · Modo ventanas en una sola ventana (2.23)**: los botones cambian el contenido y el tamaño de la misma ventana con animación, con botones propios de minimizar, maximizar y cerrar. Cambia cómo se crean y se gestionan las ventanas de la app.

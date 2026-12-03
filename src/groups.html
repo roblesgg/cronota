@@ -483,6 +483,7 @@
 <script src="movimiento.js"></script>
 <script src="glass.js"></script>
 <script src="bocadillo.js"></script>
+<script src="radial.js"></script>
 <script>
 const { ipcRenderer } = require('electron');
 let currentState = null;
@@ -895,6 +896,8 @@ El calendario NO se toca: todo el tiempo que ya has registrado con ella se sigue
         else ipcRenderer.send('action', { type: 'switch-task', payload: { taskId: t.id } });
       };
       row.querySelector('.archived-edit').onclick = (e) => { e.stopPropagation(); openTaskRenamePopup(t); };
+      // 2.20: clic derecho → el menú redondo, como en el calendario.
+      row.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); abrirMenuTarea(e, t); });
       row.addEventListener('dragstart', (e) => {
         draggedTaskId = t.id;
         row.classList.add('dragging');
@@ -1559,6 +1562,66 @@ function confirmSection() {
     ipcRenderer.send('action', { type: 'create-group', payload: { name } });
   }
   closeSectionPopup();
+}
+
+// ---------- Menú redondo de una tarea (2.20) ----------
+// Clic derecho en una tarea: empezar o pausar, subtarea nueva, nombre, color, sección, nota fija
+// y eliminar. Lo mismo que los botones de la fila, todo en un sitio.
+const ICR = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg>',
+  sub: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v9a3 3 0 0 0 3 3h11"/><path d="M15 12l4 4-4 4"/></svg>',
+  editar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.9 1.4-1.9-.3-1.1.4-2.1 1.6-2.1h1.8a3.7 3.7 0 0 0 3.7-3.7C20.5 7.6 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.5" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.6" r="1.2" fill="currentColor"/><circle cx="15.2" cy="8.4" r="1.2" fill="currentColor"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2.2H18a2.5 2.5 0 0 1 2.5 2.5v7.8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/></svg>',
+  nota: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4.5V16a1 1 0 0 1-1-1z"/><path d="M8.5 8h7M8.5 11.5h4.5"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2"/><path d="M6.5 7l.9 11.2A2 2 0 0 0 9.4 20h5.2a2 2 0 0 0 2-1.8L17.5 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  menos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+  punto: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="3.2"/></svg>',
+};
+function accion(type, payload) { ipcRenderer.send('action', { type, payload }); }
+function moverTareaASeccion(t, groupId) {
+  if (!groupId) { if (t.groupId || t.archived) accion('unarchive-task', { taskId: t.id }); return; }
+  if (t.groupId !== groupId || !t.archived) accion('move-task-to-group', { taskId: t.id, groupId });
+}
+function abrirMenuTarea(e, t) {
+  const enMarcha = t.id === currentState.activeTaskId;
+  const grupos = currentState.groups || [];
+  const memo = (t.memo || '').trim();
+  const items = [
+    enMarcha
+      ? { label: 'Pausar', icon: ICR.pause, tone: 'danger', run: () => accion('pause') }
+      : { label: 'Empezar', hint: 'Desde ahora', icon: ICR.play, tone: 'success',
+          run: () => t.archived ? accion('restore-and-start-task', { taskId: t.id }) : accion('switch-task', { taskId: t.id }) },
+    { label: 'Subtarea nueva', icon: ICR.sub, run: async () => {
+        const name = await askText({ title: 'Subtarea nueva', text: 'En «' + t.name + '»', okLabel: 'Crear', placeholder: 'Nombre de la subtarea', maxLength: 120 });
+        if (name && name.trim()) { subsAbiertas.add(t.id); accion('add-subtask', { taskId: t.id, name: name.trim() }); }
+      } },
+    { label: 'Nombre y tipo', hint: 'Cambiar el nombre', icon: ICR.editar, run: () => openTaskRenamePopup(t) },
+    // La paleta entera (son muchos colores para un anillo): la misma que el punto de color de la fila.
+    { label: 'Color', icon: ICR.palette, run: () => openColorPopup(t) },
+    { label: 'Sección', hint: (t.archived && (grupos.find(g => g.id === t.groupId) || {}).name) || 'Sin sección', icon: ICR.folder,
+      sub: () => ({ kind: 'list', title: 'Mover a sección', items: [
+        { label: 'Sin sección', icon: ICR.menos, selected: !t.archived || !t.groupId, run: () => moverTareaASeccion(t, null) },
+        ...grupos.map(g => ({ label: g.name, icon: ICR.punto, selected: !!t.archived && t.groupId === g.id, run: () => moverTareaASeccion(t, g.id) })),
+        { separator: true },
+        { label: 'Sección nueva…', icon: ICR.plus, run: async () => {
+            const name = await askText({ title: 'Sección nueva', text: '«' + t.name + '» irá a ella', okLabel: 'Crear', placeholder: 'Nombre de la sección', maxLength: 60 });
+            if (name && name.trim()) accion('archive-task', { taskId: t.id, groupName: name.trim() });
+          } },
+      ] }) },
+    { label: memo ? 'Nota fija' : 'Añadir nota fija', hint: memo || 'Se ve siempre que la uses', icon: ICR.nota, run: async () => {
+        const nuevo = await askText({ title: 'Nota fija', text: 'Se ve siempre que uses «' + t.name + '». Déjala vacía para quitarla.', value: t.memo || '', okLabel: 'Guardar', placeholder: 'Por ejemplo: imputar en el proyecto X', maxLength: 500 });
+        if (nuevo !== null && nuevo !== undefined) accion('set-task-memo', { taskId: t.id, memo: nuevo.trim() });
+      } },
+    { label: 'Eliminar', hint: 'A la papelera', icon: ICR.trash, tone: 'danger', run: () => {
+        const dias = (currentState.trashRetentionDays || 30);
+        showConfirmPopup('Eliminar tarea', '¿Eliminar "' + t.name + '"?\n\nIrá a la papelera y podrás restaurarla durante ' + dias + ' días.\nEl calendario NO se toca: todo el tiempo que ya has registrado con ella se sigue viendo igual.', 'Eliminar',
+          () => accion('delete-task', { taskId: t.id }));
+      } },
+  ];
+  RadialMenu.open({ x: e.clientX, y: e.clientY, title: t.name, subtitle: enMarcha ? 'En marcha' : fmt(t.totalSecs), color: t.color, items });
 }
 
 function closeWin() { ipcRenderer.send('action', { type: 'close-groups' }); }
