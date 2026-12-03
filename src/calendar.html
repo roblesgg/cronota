@@ -1607,18 +1607,18 @@ ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
       document.getElementById('popupTitle').textContent = r.inicio > ya ? 'Añadir desde Outlook · aún no ha empezado'
         : r.fin > ya ? 'Añadir desde Outlook · está pasando ahora' : 'Añadir desde Outlook';
       // 2.19: ninguna tarea elegida de antemano (antes salía la última usada y su nombre tapaba
-      // el de la reunión) y el título de la reunión no va a la nota: se abre en «+ Nueva tarea»
-      // con ese título como nombre y la sección a la vista. Pulsando otra vez «+ Nueva tarea»
-      // se vuelve a la lista para meterla en una tarea que ya existe.
+      // el de la reunión) y el título de la reunión no va a la nota.
+      // El título va al buscador: si hay una tarea igual o parecida sale en la lista, y si no,
+      // «Crear «…»» (o «+ Nueva tarea») la crea con ese nombre.
       const nota = document.getElementById('popupNote');
       if (nota) { nota.value = ''; try { autoGrowTextarea(nota); } catch {} }
       popupCtx.reunionTitulo = r.titulo;
       popupSelectedTaskId = null;
-      document.getElementById('popupTaskSearch').value = '';
-      document.getElementById('popupNewTaskName').value = r.titulo.slice(0, 120);
+      const buscar = document.getElementById('popupTaskSearch');
+      buscar.value = r.titulo.slice(0, 120);
       renderTaskPicker(); updatePopupTaskMemo(null);
-      alternarNuevaTarea(true);
       reapuntarPopup(pintarBorrador());
+      setTimeout(() => { buscar.focus(); buscar.select(); }, 0);
     });
     col.appendChild(b);
   });
@@ -1743,7 +1743,8 @@ function tpExpandirTodo() { tpCollapsed.clear(); renderTaskPicker(); }
 function tpElegirPrimero() {
   if (!document.getElementById('popupTaskSearch').value.trim()) return;
   const target = document.querySelectorAll('#popupTaskList .tp-item')[0];
-  if (target) target.click();
+  // 2.19: si solo hay parecidas (ninguna igual), Enter crea la tarea con lo escrito.
+  if (target && !document.querySelector('#popupTaskList .tp-parecidas')) target.click();
   else alternarNuevaTarea(true);   // 2.14.8: sin resultados, Enter crea una tarea con ese nombre
 }
 
@@ -2461,9 +2462,11 @@ function lastUsedMs(t) {
 }
 
 // Lista de tareas con buscador y agrupadas por sección (las guardadas) más las activas.
+function normBusca(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 function renderTaskPicker() {
   const list = document.getElementById('popupTaskList');
-  const q = document.getElementById('popupTaskSearch').value.trim().toLowerCase();
+  const qTxt = document.getElementById('popupTaskSearch').value.trim();
+  const q = normBusca(qTxt);
   list.innerHTML = '';
 
   const addItem = (label, id, color, sectionName) => {
@@ -2501,11 +2504,29 @@ function renderTaskPicker() {
   groups.forEach(g => sections.push({ key: g.id, name: g.name, tasks: tasks.filter(t => t.archived && t.groupId === g.id).sort(porRecencia) }));
   if (orphans.length) sections.push({ key: '__none__', name: 'Sin sección', tasks: orphans.sort(porRecencia) });
 
+  // 2.19: buscador más listo: sin tildes ni mayúsculas y con las palabras en cualquier orden.
+  // Si no hay ninguna que las tenga todas (p. ej. el título entero de una reunión de Outlook),
+  // salen las parecidas: las que comparten alguna palabra de 4 letras o más, de más a menos.
+  const palabras = q ? q.split(/\s+/).filter(Boolean) : [];
+  const tieneTodas = (txt) => palabras.every(w => txt.includes(w));
+  const largas = palabras.filter(w => w.length >= 4);
+  const parecido = (txt) => largas.filter(w => txt.includes(w)).length;
+  const hayExactas = !q || sections.some(sec => tieneTodas(normBusca(sec.name)) || sec.tasks.some(t => tieneTodas(normBusca(t.name))));
+  const parecidas = !hayExactas;
+  if (parecidas && sections.some(sec => sec.tasks.some(t => parecido(normBusca(t.name))))) {
+    const aviso = document.createElement('div'); aviso.className = 'tp-empty tp-parecidas';
+    aviso.textContent = 'Ninguna igual. Parecidas:';
+    list.appendChild(aviso);
+  }
+
   let anyShown = false;
   sections.forEach(sec => {
     // Buscar por el nombre de la sección muestra todas sus tareas.
-    const secMatches = q && sec.name.toLowerCase().includes(q);
-    const items = secMatches ? sec.tasks : sec.tasks.filter(t => !q || t.name.toLowerCase().includes(q));
+    const secMatches = q && !parecidas && tieneTodas(normBusca(sec.name));
+    const items = secMatches ? sec.tasks
+      : !q ? sec.tasks
+      : parecidas ? sec.tasks.filter(t => parecido(normBusca(t.name))).sort((a, b) => parecido(normBusca(b.name)) - parecido(normBusca(a.name)))
+      : sec.tasks.filter(t => tieneTodas(normBusca(t.name)));
     if (!items.length) return;
     anyShown = true;
     const collapsed = !q && tpCollapsed.has(sec.key);   // al buscar se despliega todo
@@ -2523,12 +2544,13 @@ function renderTaskPicker() {
     if (!collapsed) items.forEach(t => addItem(t.name, t.id, t.color, sec.name));
   });
 
-  if (!anyShown) {
+  // Con algo escrito y sin una tarea que se llame justo así, se puede crear desde aquí.
+  const existeIgual = q && tasks.some(t => normBusca(t.name) === q);
+  if (!anyShown || (q && !existeIgual)) {
     const empty = document.createElement('div');
     empty.className = 'tp-empty';
-    const qTxt = document.getElementById('popupTaskSearch').value.trim();
     if (qTxt) {
-      empty.textContent = 'Sin resultados. ';
+      if (!anyShown) empty.textContent = 'Sin resultados. ';
       const crear = document.createElement('button');
       crear.type = 'button'; crear.className = 'tp-crear'; crear.textContent = `Crear «${qTxt}»`;
       crear.onclick = () => alternarNuevaTarea(true);
@@ -3047,7 +3069,7 @@ function savePopup() {
   if (popupMode === 'create') {
     if (popupCtx.reunionId && gotaCandidata && gotaCandidata.id === popupCtx.reunionId) gotaPendiente = { ...gotaCandidata, t: Date.now() };
     // 2.19: desde Outlook no hay tarea elegida de antemano: hay que elegir una o crearla.
-    if (!popupSelectedTaskId && popupCtx.reunionId) { showAlertPopup('Elige una tarea o crea una nueva con «+ Nueva tarea»'); return; }
+    if (!popupSelectedTaskId && popupCtx.reunionId) { showAlertPopup('Elige una tarea de la lista o pulsa «Crear» para hacer una nueva'); return; }
     if (popupSelectedTaskId === '__new__' || !popupSelectedTaskId) {
       const name = document.getElementById('popupNewTaskName').value.trim();
       if (!name) { showAlertPopup('Ponle un nombre a la tarea'); return; }
