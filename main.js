@@ -345,6 +345,11 @@ const WHATS_NEW = {
 // 2.12.1 es un arreglo pequeño: mismas novedades (el mismo objeto), así quien ya vio las de la
 // 2.12 no las vuelve a ver y quien venga de la 2.11 sí.
 WHATS_NEW['2.12.1'] = WHATS_NEW['2.12.0'];
+// 2.19.1: «Todo» en el Dashboard y el cristal de la barra en la pantalla correcta. Mismos títulos
+// que la 2.19 (quien ya las vio no las vuelve a ver); quien venga de la 2.18 las ve con «Todo».
+WHATS_NEW['2.19.1'] = { title: 'Novedades de Cronota 2.19', steps: WHATS_NEW['2.19.0'].steps.map(p => p.title === 'Tu Dashboard'
+  ? { ...p, text: 'La pestaña principal ahora es un Dashboard: hoy, semana, mes, año o todo tu historial, con el total, la media por día y en qué tareas y secciones se van tus horas. Pasa el ratón por las barras para ver el detalle.' }
+  : p) };
 
 const TRASH_RETENTION_DAYS = 30;   // cuánto tiempo se puede restaurar una tarea desde la papelera
 const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
