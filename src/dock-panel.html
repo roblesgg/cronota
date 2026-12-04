@@ -349,6 +349,20 @@ function apagarCristal() {
   if (habia) ipcRenderer.send('action', { type: 'fin-captura' });
 }
 function congelarVidrio(on) { if (vidrio) vidrio.congelar(on); }
+// 2.19.1: dónde estaba la ventana cuando se conectó la imagen de la pantalla. La captura es de
+// UNA pantalla; si la ventana acaba en otra (p. ej. se creó en la de al lado y luego se colocó
+// en la suya), el cristal seguía enseñando el fondo de la primera. Con pantallas del mismo
+// tamaño no hay 'resize' que lo delate, así que se compara la posición.
+let sitioCaptura = '';
+const sitioVentana = () => [window.screenX, window.screenY, window.innerWidth, window.innerHeight].join(',');
+function rehacerCaptura() {
+  const habia = !!(nativa || nativaPedida || enVivo);
+  sitioCaptura = '';
+  soltarNativa();
+  if (enVivo) { const v = enVivo; enVivo = null; setTimeout(() => v.parar(), 500); }
+  if (habia && (vidrio || quiereVidrio())) ponerVidrio();
+}
+function revisarSitioCaptura() { if (sitioCaptura && sitioCaptura !== sitioVentana()) rehacerCaptura(); }
 async function ponerVidrio() {
   const mio = ++vidrioToken;
   if (vidrio) { vidrio.detach(); vidrio = null; }
@@ -356,6 +370,7 @@ async function ponerVidrio() {
   const nat = await capturaNativa();
   if (!nat && !enVivo) enVivo = await LiquidGlass.pantallaEnVivo(60);
   if (mio !== vidrioToken) return;
+  if (nat || enVivo) sitioCaptura = sitioVentana();
   const g = await LiquidGlass.attach(panel, {
     nativo: nat, vivo: nat ? null : enVivo,
     foto: (nat || enVivo) ? null : ipcRenderer.invoke('capture-desktop', {}).catch(() => null),
@@ -384,14 +399,14 @@ window.addEventListener('theme-change', ponerCristal);
 // La ventana del panel solo cambia de tamaño si cambia la pantalla (otro monitor, otra
 // resolución): la captura era de la pantalla anterior y se rehace.
 window.addEventListener('resize', () => {
-  if (!nativa && !nativaPedida) return;
-  soltarNativa();
-  if (vidrio) ponerVidrio();
+  if (!nativa && !nativaPedida && !enVivo) return;
+  rehacerCaptura();
 });
 // 2.18: lo que mide la página por dentro, para que main note si la ventana se ha quedado con la
 // escala de otra pantalla (ver revisarEscalaDock). Cuesta nada: solo se manda si cambia.
 let vistaPanelAvisada = '';
 setInterval(() => {
+  revisarSitioCaptura();   // la ventana ha pasado a otra pantalla (ver sitioCaptura)
   const v = window.innerWidth + 'x' + window.innerHeight;
   if (v === vistaPanelAvisada) return;
   vistaPanelAvisada = v;
@@ -408,6 +423,7 @@ function entrar() {
   if (!root.classList.contains('fuera') || entrandoAhora) return;
   entrandoAhora = true;
   const mio = ++entrando;
+  revisarSitioCaptura();
   ponerCristal();
   if (vidrio) vidrio.refrescar();   // lo de detrás de ahora, no el de la última vez que se vio
   ajustarTodo(true);   // la tarjeta a su tamaño (fuera aún)
