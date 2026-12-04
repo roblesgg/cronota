@@ -190,7 +190,7 @@ Hecha con tres revisiones a la vez: proceso principal, pantallas y repositorio.
 
 De más sencillo a más complejo. Cada fase es una versión; las sencillas juntan varias cosas. El detalle de cada punto está en «Pendientes sueltos», justo debajo.
 
-- **Envío 19 (03-12-2026)**: va todo junto como **2.19.0**: el arreglo de crear notas de la 2.18.1 (que no llegó a enviarse) y las fases 7 a 10. En la ficha, quitar «sincronización opcional con el móvil».
+- **Envío 19 (03-12-2026)**: mandado a certificación el 03-12-2026 por la tarde como **2.19.0** (paquete 2.19.0.0): el arreglo de crear notas de la 2.18.1 (que no llegó a enviarse) y las fases 7 a 10. En la ficha: novedades de la 2.19, «Dashboard» en la descripción y en las características, y «sincronización con el móvil» cambiada por OneDrive o Google Drive. Las capturas siguen enseñando el Panel viejo (cambiarlas en el próximo envío). Partner Center: Chrome «Browser 1», cuenta de Gmail con passkey.
 - **Fase 7 · Retoques del día a día (2.19)** · hecha en código el 03-12-2026 (en modo pruebas, sin enviar):
   - ~~Notas: Ctrl + A selecciona toda la nota y la selección sigue entre líneas al arrastrar.~~ Copiar, cortar, pegar, borrar y escribir encima de lo seleccionado; doble clic elige la palabra.
   - ~~Calendario: el tiempo que lleva en el hover de la tarjeta en marcha.~~ «Lleva 1h 15m (desde las 12:41)».
