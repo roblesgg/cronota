@@ -259,6 +259,7 @@
   .dash-nav button { width:26px;height:26px;border:none;border-radius:50%;background:var(--bg2);color:var(--text2);cursor:pointer;display:grid;place-items:center; }
   .dash-nav button:hover:not(:disabled) { background:var(--bg3);color:var(--text); }
   .dash-nav button:disabled { opacity:.35;cursor:default; }
+  .dash-nav.sin-flechas button { visibility:hidden; }
   .dash-rango { font-size:12px;color:var(--text2);min-width:118px;text-align:center;white-space:nowrap; }
   .dash-kpis { display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:8px; }
   @media (max-width: 520px) { .dash-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); } }
@@ -443,6 +444,7 @@
         <button type="button" data-p="semana">Semana</button>
         <button type="button" data-p="mes">Mes</button>
         <button type="button" data-p="anio">Año</button>
+        <button type="button" data-p="todo">Todo</button>
       </div>
       <div class="dash-nav">
         <button type="button" id="dashAntes" title="Anterior" aria-label="Anterior"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -975,7 +977,7 @@ function render(state) {
 // ── Dashboard (2.22) ─────────────────────────────────────────────────────────────
 // En qué se van las horas: hoy, una semana o un mes (y los anteriores con las flechas).
 // Todo sale de las entradas de las tareas; se recalcula cuando cambian o cada minuto.
-let dashPeriodo = (() => { try { const p = localStorage.getItem('dash.periodo'); return ['dia', 'semana', 'mes', 'anio'].includes(p) ? p : 'semana'; } catch { return 'semana'; } })();
+let dashPeriodo = (() => { try { const p = localStorage.getItem('dash.periodo'); return ['dia', 'semana', 'mes', 'anio', 'todo'].includes(p) ? p : 'semana'; } catch { return 'semana'; } })();
 let dashDesplaza = 0;   // 0 = el actual; -1 = el anterior…
 let dashFirma = '';
 const dashAbiertas = new Set();
@@ -988,8 +990,15 @@ function dashHoras(ms) {
   const h = Math.floor(min / 60), m = min % 60;
   return m ? h + 'h ' + String(m).padStart(2, '0') + 'm' : h + 'h';
 }
+// Día (a las 00:00) de la primera entrada de todas: el comienzo de «Todo». Se calcula en renderDash.
+let dashInicioTodo = null;
+function dashPrimeraEntrada(tasks) {
+  let m = Infinity; (tasks || []).forEach(t => (t.entries || []).forEach(e => { if (e.start < m) m = e.start; }));
+  const d = new Date(isFinite(m) ? Math.min(m, Date.now()) : Date.now()); d.setHours(0, 0, 0, 0); return d;
+}
 function dashRango(periodo, desplaza) {
   const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (periodo === 'todo') { const fin = new Date(d); fin.setDate(fin.getDate() + 1); return { ini: new Date(dashInicioTodo || d), fin }; }
   if (periodo === 'dia') { d.setDate(d.getDate() + desplaza); const fin = new Date(d); fin.setDate(fin.getDate() + 1); return { ini: d, fin }; }
   if (periodo === 'semana') { d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 7 * desplaza); const fin = new Date(d); fin.setDate(fin.getDate() + 7); return { ini: d, fin }; }
   if (periodo === 'anio') { const ini = new Date(d.getFullYear() + desplaza, 0, 1); return { ini, fin: new Date(ini.getFullYear() + 1, 0, 1) }; }
@@ -999,6 +1008,7 @@ function dashTextoRango(periodo, r, desplaza) {
   if (periodo === 'dia') return desplaza === 0 ? 'Hoy' : desplaza === -1 ? 'Ayer' : r.ini.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
   if (periodo === 'semana') { const u = new Date(r.fin - 86400000); return desplaza === 0 ? 'Esta semana' : r.ini.getDate() + (r.ini.getMonth() !== u.getMonth() ? ' ' + MESES[r.ini.getMonth()].slice(0, 3) : '') + ' – ' + u.getDate() + ' ' + MESES[u.getMonth()].slice(0, 3); }
   if (periodo === 'anio') return (desplaza === 0 ? 'Este año · ' : '') + r.ini.getFullYear();
+  if (periodo === 'todo') return 'Desde el ' + r.ini.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   const t = MESES[r.ini.getMonth()]; return (desplaza === 0 ? 'Este mes · ' : '') + t.charAt(0).toUpperCase() + t.slice(1) + (r.ini.getFullYear() !== new Date().getFullYear() ? ' ' + r.ini.getFullYear() : '');
 }
 // Lo que cae dentro de [a, b) de cada entrada, y nunca más allá de ahora: la que sigue en marcha
@@ -1052,6 +1062,8 @@ const DASH_OTRAS = '#7d8496';
 function renderDash(state, forzar) {
   const dash = document.getElementById('dash'); if (!dash || !state) return;
   const ahora = Date.now();
+  dashInicioTodo = dashPrimeraEntrada(state.tasks);
+  if (dashPeriodo === 'todo') dashDesplaza = 0;
   const r = dashRango(dashPeriodo, dashDesplaza);
   const firma = [dashPeriodo, dashDesplaza, state.tasks.map(t => t.id + ':' + t.name + ':' + t.color + ':' + (t.groupId || '') + ':' + (t.entries || []).length + ':' + ((t.entries || []).slice(-1)[0] || {}).end).join('|'),
     (state.groups || []).map(g => g.id + g.name + g.palette).join(), Math.floor(ahora / 60000), [...dashAbiertas].join(), dashTodasTareas].join('#');
@@ -1060,12 +1072,16 @@ function renderDash(state, forzar) {
   document.querySelectorAll('#dashPeriodos button').forEach(b => b.classList.toggle('on', b.dataset.p === dashPeriodo));
   document.getElementById('dashRango').textContent = dashTextoRango(dashPeriodo, r, dashDesplaza);
   document.getElementById('dashDespues').disabled = dashDesplaza >= 0;
+  document.querySelector('.dash-nav').classList.toggle('sin-flechas', dashPeriodo === 'todo');
   const tasks = state.tasks || [];
   const { total, porTarea } = dashSumar(tasks, r.ini.getTime(), r.fin.getTime(), ahora);
   // El periodo anterior, hasta el mismo punto (si el actual va por la mitad, la mitad del anterior).
-  const rA = dashRango(dashPeriodo, dashDesplaza - 1);
-  const hasta = dashDesplaza === 0 ? rA.ini.getTime() + (ahora - r.ini.getTime()) : rA.fin.getTime();
-  const totalAntes = dashSumar(tasks, rA.ini.getTime(), Math.min(hasta, rA.fin.getTime()), ahora).total;
+  let totalAntes = 0;
+  if (dashPeriodo !== 'todo') {
+    const rA = dashRango(dashPeriodo, dashDesplaza - 1);
+    const hasta = dashDesplaza === 0 ? rA.ini.getTime() + (ahora - r.ini.getTime()) : rA.fin.getTime();
+    totalAntes = dashSumar(tasks, rA.ini.getTime(), Math.min(hasta, rA.fin.getTime()), ahora).total;
+  }
 
   // Colores del reparto: las 5 tareas con más horas del periodo, cada una con un tono bien distinto
   // (no el suyo: muchas tareas comparten azules); el resto, «Otras» en gris. Barras, leyenda y lista igual.
@@ -1076,6 +1092,19 @@ function renderDash(state, forzar) {
   const cubos = [];
   if (dashPeriodo === 'dia') {
     for (let h = 0; h < 24; h++) { const a = r.ini.getTime() + h * 3600000; cubos.push({ a, b: a + 3600000, eje: h % 3 === 0 ? String(h) : '', nombre: String(h).padStart(2, '0') + ':00 – ' + String(h + 1).padStart(2, '0') + ':00', hoy: dashDesplaza === 0 && new Date().getHours() === h }); }
+  } else if (dashPeriodo === 'todo') {
+    const hoy = new Date(), y0 = r.ini.getFullYear(), m0 = r.ini.getMonth();
+    const meses = (hoy.getFullYear() - y0) * 12 + hoy.getMonth() - m0 + 1;
+    if (meses > 36) {
+      for (let y = y0; y <= hoy.getFullYear(); y++) { const a = new Date(y, 0, 1).getTime(), b = new Date(y + 1, 0, 1).getTime(); cubos.push({ a, b, eje: String(y), nombre: 'año ' + y, hoy: a <= ahora && ahora < b }); }
+    } else {
+      const cada = Math.ceil(meses / 12);
+      for (let k = 0; k < meses; k++) {
+        const ini = new Date(y0, m0 + k, 1), a = ini.getTime(), b = new Date(y0, m0 + k + 1, 1).getTime(), m = ini.getMonth();
+        const corto = MESES[m].charAt(0).toUpperCase() + MESES[m].slice(1, 3);
+        cubos.push({ a, b, eje: k % cada === 0 || m === 0 ? corto + (m === 0 || k === 0 ? ' ' + String(ini.getFullYear()).slice(2) : '') : '', nombre: MESES[m] + ' de ' + ini.getFullYear(), hoy: a <= ahora && ahora < b });
+      }
+    }
   } else if (dashPeriodo === 'anio') {
     for (let m = 0; m < 12; m++) {
       const a = new Date(r.ini.getFullYear(), m, 1).getTime(), b = new Date(r.ini.getFullYear(), m + 1, 1).getTime();
@@ -1092,7 +1121,7 @@ function renderDash(state, forzar) {
   tasks.forEach(t => (t.entries || []).forEach(e => cubos.forEach(c => { const ms = dashSolape(e, c.a, c.b, ahora); if (ms) { c.ms += ms; const x = c.top.find(y => y.t === t); if (x) x.ms += ms; else c.top.push({ t, ms }); } })));
   const conHoras = cubos.filter(c => c.ms > 0);
   let nDias = conHoras.length;
-  if (dashPeriodo === 'anio') {
+  if (dashPeriodo === 'anio' || dashPeriodo === 'todo') {
     const dias = new Set(), fin = Math.min(r.fin.getTime(), ahora);
     tasks.forEach(t => (t.entries || []).forEach(e => {
       const x = Math.max(e.start, r.ini.getTime()), y = Math.min(e.end == null ? ahora : e.end, fin); if (y <= x) return;
@@ -1104,22 +1133,24 @@ function renderDash(state, forzar) {
 
   // KPIs
   const diff = totalAntes ? Math.round((total - totalAntes) / totalAntes * 100) : null;
-  const antesTxt = { dia: 'el día anterior', semana: 'la semana anterior', mes: 'el mes anterior', anio: 'el año anterior' }[dashPeriodo];
+  const antesTxt = { dia: 'el día anterior', semana: 'la semana anterior', mes: 'el mes anterior', anio: 'el año anterior', todo: '' }[dashPeriodo];
   const kpis = [
     ['Total', dashHoras(total), nDias && dashPeriodo !== 'dia' ? nDias + (nDias === 1 ? ' día con horas' : ' días con horas') : ''],
     dashPeriodo === 'dia' ? ['Ahora', state.activeTaskId ? 'En marcha' : 'En pausa', state.activeTaskId ? ((tasks.find(t => t.id === state.activeTaskId) || {}).name || '') : ''] : ['Media por día', dashHoras(total / diasHabiles), 'en días con horas'],
     ['Tareas', String(porTarea.size), porTarea.size ? 'con tiempo' : ''],
-    ['Frente a antes', diff == null ? '—' : (diff > 0 ? '+' : '') + diff + '%', totalAntes ? 'antes: ' + dashHoras(totalAntes) : 'sin horas antes'],
+    dashPeriodo === 'todo'
+      ? ['Desde', r.ini.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit' }), (() => { const d = Math.round((Date.now() - r.ini.getTime()) / 86400000); return d < 60 ? 'hace ' + d + (d === 1 ? ' día' : ' días') : 'hace ' + Math.round(d / 30.4) + ' meses'; })()]
+      : ['Frente a antes', diff == null ? '—' : (diff > 0 ? '+' : '') + diff + '%', totalAntes ? 'antes: ' + dashHoras(totalAntes) : 'sin horas antes'],
   ];
   const kp = document.getElementById('dashKpis'); kp.innerHTML = '';
-  kpis.forEach(([t, v, s]) => { const d = document.createElement('div'); d.className = 'dash-kpi'; d.innerHTML = '<div class="dash-kpi-t"></div><div class="dash-kpi-v"></div><div class="dash-kpi-s"></div>'; d.children[0].textContent = t; d.children[1].textContent = v; d.children[2].textContent = s; d.title = t === 'Frente a antes' ? (totalAntes ? dashHoras(totalAntes) + ' ' + antesTxt : 'Sin horas ' + antesTxt) : s; kp.appendChild(d); });
+  kpis.forEach(([t, v, s]) => { const d = document.createElement('div'); d.className = 'dash-kpi'; d.innerHTML = '<div class="dash-kpi-t"></div><div class="dash-kpi-v"></div><div class="dash-kpi-s"></div>'; d.children[0].textContent = t; d.children[1].textContent = v; d.children[2].textContent = s; d.title = t === 'Frente a antes' && antesTxt ? (totalAntes ? dashHoras(totalAntes) + ' ' + antesTxt : 'Sin horas ' + antesTxt) : s; kp.appendChild(d); });
 
   // Barras por día
-  document.getElementById('dashDiasT').textContent = dashPeriodo === 'dia' ? 'Horas por hora' : dashPeriodo === 'anio' ? 'Horas por mes' : 'Horas por día';
+  document.getElementById('dashDiasT').textContent = dashPeriodo === 'dia' ? 'Horas por hora' : dashPeriodo === 'anio' ? 'Horas por mes' : dashPeriodo === 'todo' ? (cubos.length && /^\d{4}$/.test(cubos[0].eje) ? 'Horas por año' : 'Horas por mes') : 'Horas por día';
   document.getElementById('dashDiasS').textContent = conHoras.length ? 'el que más: ' + dashHoras(Math.max(...cubos.map(c => c.ms))) : '';
   let ahoraTxt = '';
   cubos.forEach(c => { c.actual = false; });
-  if (dashDesplaza === 0 && dashPeriodo !== 'dia') {
+  if (dashDesplaza === 0 && dashPeriodo !== 'dia' && dashPeriodo !== 'todo') {
     let sel = [], horas = null;
     if (dashPeriodo === 'mes') {
       const sem = dashRango('semana', 0); sel = cubos.filter(c => c.a >= sem.ini.getTime() && c.a < sem.fin.getTime());
@@ -1134,8 +1165,8 @@ function renderDash(state, forzar) {
     if (ahoraTxt) ahoraTxt = dashEsc(ahoraTxt) + '<small>' + dashHoras(horas != null ? horas : sel.reduce((n, c) => n + c.ms, 0)) + '</small>';
   }
   document.getElementById('dashAhora').innerHTML = ahoraTxt;
-  const maxMs = Math.max(...cubos.map(c => c.ms), 3600000 * ({ dia: 1, semana: 4, mes: 4, anio: 40 }[dashPeriodo]));
-  const paso = [0.25, 0.5, 1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500].map(h => h * 3600000).find(p => Math.ceil(maxMs / p) <= 4) || 1000 * 3600000;
+  const maxMs = Math.max(...cubos.map(c => c.ms), 3600000 * ({ dia: 1, semana: 4, mes: 4, anio: 40, todo: 40 }[dashPeriodo]));
+  const paso = [0.25, 0.5, 1, 2, 4, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000].map(h => h * 3600000).find(p => Math.ceil(maxMs / p) <= 4) || 1000 * 3600000;
   const tope = Math.ceil(maxMs / paso) * paso;
   const dias = document.getElementById('dashDias'); dias.innerHTML = '';
   for (let v = paso; v <= tope; v += paso) { const g = document.createElement('div'); g.className = 'dash-grid'; g.style.bottom = (v / tope * 100) + '%'; g.innerHTML = '<i>' + (v < 3600000 ? Math.round(v / 60000) + 'm' : Math.round(v / 3600000 * 10) / 10 + 'h') + '</i>'; dias.appendChild(g); }
