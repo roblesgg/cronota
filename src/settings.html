@@ -837,6 +837,28 @@
     </div>
   </div>
 
+  <!-- ── Inicio (2.19.2) ───────────────────────────────────────── -->
+  <div class="section" data-cat="general">
+    <div class="section-label">Inicio</div>
+    <div class="card">
+      <div class="row">
+        <span class="ico" data-ico="pantalla" style="--ic:#30b158"></span>
+        <div class="row-text">
+          <span class="row-title">Iniciar con Windows</span>
+          <span class="row-desc" id="inicioEstado">Cronota se abre sola al encender el PC</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="inicioWindows" disabled>
+          <span class="switch-track"></span>
+          <span class="switch-knob"></span>
+        </label>
+      </div>
+      <div class="row" id="inicioAbrirFila" style="display:none">
+        <button class="btn-ghost" onclick="require('electron').shell.openExternal('ms-settings:startupapps')" style="padding:8px 14px">Abrir Configuración de Windows → Inicio</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ── Sincronizar (2.14) ───────────────────────────────────── -->
   <div class="section" data-cat="general">
     <div class="section-label">Sincronizar</div>
@@ -1552,6 +1574,33 @@ document.getElementById('blurEnabled').addEventListener('change', (e) => {
 });
 
 // ---------- Outlook y llamadas (2.12) ----------
+// 2.19.2: Iniciar con Windows. El estado lo da Windows (tarea de inicio del paquete), no un ajuste
+// guardado: si lo cambias en Configuración → Inicio, aquí sale como está de verdad.
+const INICIO_TXT = {
+  enabled: 'Cronota se abre sola al encender el PC',
+  disabled: 'Cronota se abre sola al encender el PC',
+  disabledByUser: 'Lo apagaste en Configuración de Windows → Inicio: enciéndelo allí',
+  disabledByPolicy: 'Tu empresa no deja que las apps se abran solas al iniciar',
+  enabledByPolicy: 'Lo tiene encendido tu empresa',
+  desconocido: 'No se ha podido saber cómo está: míralo en Configuración de Windows → Inicio',
+};
+function pintarInicio(estado) {
+  const sw = document.getElementById('inicioWindows');
+  sw.checked = estado === 'enabled' || estado === 'enabledByPolicy';
+  sw.disabled = !(estado === 'enabled' || estado === 'disabled');
+  document.getElementById('inicioEstado').textContent = INICIO_TXT[estado] || INICIO_TXT.desconocido;
+  document.getElementById('inicioAbrirFila').style.display = (estado === 'disabledByUser' || estado === 'desconocido') ? '' : 'none';
+}
+function leerInicio(accion) {
+  document.getElementById('inicioWindows').disabled = true;
+  return ipcRenderer.invoke('inicio-windows', accion).then(pintarInicio).catch(() => pintarInicio('desconocido'));
+}
+document.getElementById('inicioWindows').addEventListener('change', (e) => leerInicio(e.target.checked ? 'on' : 'off'));
+leerInicio('ver');
+// Al volver a Ajustes (p. ej. después de tocarlo en Configuración de Windows), se vuelve a mirar.
+let inicioVisto = Date.now();
+window.addEventListener('focus', () => { if (Date.now() - inicioVisto < 5000) return; inicioVisto = Date.now(); leerInicio('ver'); });
+
 document.getElementById('silenciarEnLlamada').addEventListener('change', (e) => {
   ipcRenderer.send('action', { type:'set-setting', payload:{ key:'silenciarEnLlamada', value: e.target.checked } });
   pintarLlamada();

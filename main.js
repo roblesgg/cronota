@@ -350,6 +350,17 @@ WHATS_NEW['2.12.1'] = WHATS_NEW['2.12.0'];
 WHATS_NEW['2.19.1'] = { title: 'Novedades de Cronota 2.19', steps: WHATS_NEW['2.19.0'].steps.map(p => p.title === 'Tu Dashboard'
   ? { ...p, text: 'La pestaña principal ahora es un Dashboard: hoy, semana, mes, año o todo tu historial, con el total, la media por día y en qué tareas y secciones se van tus horas. Pasa el ratón por las barras para ver el detalle.' }
   : p) };
+// 2.19.2: ventana única, «Empezar a las…» en el calendario, iniciar con Windows y actualizar de verdad.
+WHATS_NEW['2.19.2'] = { title: 'Novedades de Cronota 2.19.2', steps: [
+  { icon:'screen', title:'Todo en una ventana',
+    text:'Sin la barra flotante, Cronota es ahora una sola ventana con pestañas arriba: Dashboard, Calendario, Tareas, Notas y Ajustes. Al cambiar de pestaña la ventana se adapta sola a esa página, y recuerda el tamaño que le des a cada una.' },
+  { icon:'calendar', title:'Empezar a su hora',
+    text:'En un bloque del calendario que aún no ha llegado, «Empezar a las…» lo deja en espera sin contar. A su hora corta lo que estuviera en marcha y empieza justo ahí, sin solaparse.' },
+  { icon:'reloj', title:'Iniciar con Windows',
+    text:'En Ajustes → General puedes elegir si Cronota se abre sola al encender el PC.' },
+  { icon:'spark', title:'Se actualiza sola de verdad',
+    text:'«Cerrar y actualizar» ya instala la versión nueva desde la Store y vuelve a abrir Cronota, sin ventanas negras.' },
+] };
 
 const TRASH_RETENTION_DAYS = 30;   // cuánto tiempo se puede restaurar una tarea desde la papelera
 const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -1794,7 +1805,7 @@ function adaptWindowToItsDisplay(win) {
 // ajusta ya a la pantalla de referencia al crearla, y las reajusta sola si la ventana se
 // mueve a otra pantalla (ver adaptWindowToItsDisplay, enganchado al evento 'move').
 function makeWindow(file, w, h, opts = {}) {   // 2.16: plugins = visor de PDF en Notas
-  const { minWidth, minHeight, maxWidth, maxHeight, x, y, center, ...restOpts } = opts;
+  const { minWidth, minHeight, maxWidth, maxHeight, x, y, center, query, nodeEnIframes, ...restOpts } = opts;
   const disp = getReferenceDisplay();
   const work = disp.workArea;
 
@@ -1833,12 +1844,13 @@ function makeWindow(file, w, h, opts = {}) {   // 2.16: plugins = visor de PDF e
     // igual; solo deja de pintar la que está oculta, minimizada o tapada del todo. Con
     // backgroundThrottling:false las ventanas escondidas (panel plegado, recordatorio)
     // seguían dibujando frames todo el día y el proceso de GPU no paraba.
-    webPreferences: { nodeIntegration: true, contextIsolation: false, plugins: true },
+    // nodeEnIframes: la ventana única (2.19.2) lleva las páginas en iframes, como el panel de la barra.
+    webPreferences: { nodeIntegration: true, contextIsolation: false, plugins: true, nodeIntegrationInSubFrames: !!nodeEnIframes },
   });
   win.__sizeSpec = { minWidth: designMinW, minHeight: designMinH, maxWidth: designMaxW, maxHeight: designMaxH };
   win.on('show', () => sendStateToWindow(win));      // escondida no recibe el tic de cada segundo
   win.on('move', debounce(() => adaptWindowToItsDisplay(win), 200));
-  win.loadFile(path.join(__dirname, 'src', file));
+  win.loadFile(path.join(__dirname, 'src', file), query ? { query } : undefined);
   applyTranslucency(win);
   return win;
 }
@@ -1930,8 +1942,24 @@ function dockDisplay() {
       const porHuella = displays.find(x => displayKey(x) === settings.dockDisplayKey);
       if (porHuella) return porHuella;
     }
+    apuntarPantallas('la pantalla elegida no está: se usa otra', displays);
   }
   return getReferenceDisplay();
+}
+// 2.19.2: registro para saber por qué el panel asomó un momento en la otra pantalla (avisado el
+// 04-12-2026). Sospecha: al despertar los monitores, Windows tarda en volver a dar la pantalla
+// elegida y mientras tanto se usa la que haya. Solo en este PC (pantallas.log en los datos de la
+// app), como mucho una línea cada 30 s por motivo y sin pasar de ~64 KB.
+const ultimoApunteP = {};
+function apuntarPantallas(motivo, displays) {
+  try {
+    if (Date.now() - (ultimoApunteP[motivo] || 0) < 30000) return;
+    ultimoApunteP[motivo] = Date.now();
+    const f = path.join(app.getPath('userData'), 'pantallas.log');
+    try { if (fs.statSync(f).size > 64 * 1024) fs.renameSync(f, f + '.1'); } catch {}
+    const ds = (displays || screen.getAllDisplays()).map(d => d.id + '=' + displayKey(d)).join(' ');
+    fs.appendFileSync(f, new Date().toISOString() + ' ' + motivo + ' | elegida ' + settings.dockDisplayId + '=' + settings.dockDisplayKey + ' | hay ' + ds + '\n');
+  } catch {}
 }
 
 // Config visual del dock que se envía al renderer (anclaje, colores, tamaños...).
@@ -2479,12 +2507,8 @@ function rememberView(view) {
 function openLastView() {
   const v = settings.lastView;   // se lee ANTES: openMain() lo sobrescribe con 'panel'
   if (settings.dockMode) { dockNavigate(v && v !== 'settings' ? v : 'panel'); return; }
-  // En modo ventanas el panel se abre SIEMPRE: es el único sitio con los botones para
-  // navegar. Si no, al recordar "Guardadas" o "Calendario" se abría solo esa ventana y no
-  // había forma de volver (y al cerrarla no quedaba nada visible: parecía que la app se
-  // rompía). La vista recordada se abre encima del panel.
-  openMain();
-  if (v === 'calendar') openCalendar();
+  // 2.19.2: en modo ventanas todo va en una ventana con pestañas (ver ventanaIr).
+  ventanaIr(v === 'calendar' ? 'calendar' : 'panel');
 }
 
 // Evita quedarse sin ninguna ventana a la vista al cerrar el calendario o Guardadas.
@@ -2523,14 +2547,94 @@ function applyDockMode(wasDock) {
 
 function openMain() {
   if (settings.dockMode) { dockNavigate('panel'); return; }
-  rememberView('panel');
-  if (mainWin && !mainWin.isDestroyed()) { mainWin.show(); mainWin.focus(); sendStateToWindow(mainWin); return; }
-  mainWin = makeWindow('main.html', 560, 660, {
-    minWidth: 380, minHeight: 480,
-    maxWidth: 900, maxHeight: 1000,
+  ventanaIr('panel');
+}
+
+// ── Modo ventanas en UNA ventana (2.19.2 · Fase 11) ─────────────────────────────────
+// Antes cada botón (Dashboard, Calendario, Tareas, Notas, Ajustes) abría su propia ventana, y
+// al quitar el Panel (Fase 10) el Dashboard se quedó sin botones para ir a las demás. Ahora es
+// una sola ventana (mainWin, src/ventana.html) con las pestañas arriba y botones propios de
+// minimizar, maximizar y cerrar. Cada página vive en su iframe (como en el panel de la barra) y
+// al cambiar de pestaña la ventana pasa, con animación, al tamaño de esa página. Si le cambias
+// el tamaño a mano, esa página lo recuerda (settings.ventanaTam). Cerrar la esconde.
+const VENTANA_TAM = { panel: [560, 700], calendar: [1280, 780], groups: [480, 700], notas: [1040, 780], settings: [480, 740] };
+let ventanaVista = 'panel';
+function tamVentanaDe(view) {
+  const g = (settings.ventanaTam || {})[view];
+  return g && g.w > 0 && g.h > 0 ? [g.w, g.h] : (VENTANA_TAM[view] || VENTANA_TAM.panel);
+}
+function ventanaIr(view) {
+  if (!VENTANA_TAM[view]) view = 'panel';
+  if (settings.dockMode) { dockNavigate(view); return; }
+  if (!mainWin || mainWin.isDestroyed()) { crearVentanaUnica(view); return; }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show(); mainWin.focus();
+  if (view === ventanaVista) { sendStateToWindow(mainWin); return; }
+  // La página cambia de pestaña con su animación y avisa con 'ventana-vista' (ver ventanaVistaCambiada).
+  const enviar = () => { try { mainWin.webContents.send('ventana-navegar', view); } catch {} };
+  if (mainWin.webContents.isLoading()) mainWin.webContents.once('did-finish-load', enviar); else enviar();
+}
+function crearVentanaUnica(view) {
+  ventanaVista = view;
+  rememberView(view);
+  const [w, h] = tamVentanaDe(view);
+  mainWin = makeWindow('ventana.html', w, h, { minWidth: 380, minHeight: 440, query: { v: view }, nodeEnIframes: true });
+  const win = mainWin;
+  win.once('ready-to-show', () => { win.show(); sendStateToWindow(win); });
+  // Las páginas que pregunten al cargar ya reciben 'dock-expanded' (am-i-visible); a las ya
+  // cargadas se les dice cada vez que la ventana vuelve a la vista.
+  win.on('show', () => sendToAllFrames(win, 'dock-expanded'));
+  const maxi = () => { try { win.webContents.send('ventana-maximizada', win.isMaximized()); } catch {} };
+  win.on('maximize', maxi); win.on('unmaximize', maxi);
+  // Tamaño cambiado a mano: lo recuerda la página que se ve ('resized' llega al soltar).
+  win.on('resized', () => {
+    if (win.__animando || win.isMaximized() || win.isFullScreen()) return;
+    const b = win.getBounds();
+    settings.ventanaTam = { ...(settings.ventanaTam || {}), [ventanaVista]: { w: b.width, h: b.height } };
+    saveSettingsSoon();
   });
-  mainWin.once('ready-to-show', () => { mainWin.show(); sendStateToWindow(mainWin); });
-  mainWin.on('closed', () => { mainWin = null; });
+  win.on('closed', () => { if (mainWin === win) mainWin = null; });
+}
+function ventanaVistaCambiada(view) {
+  if (!VENTANA_TAM[view] || !mainWin || mainWin.isDestroyed()) return;
+  ventanaVista = view;
+  rememberView(view);
+  animarTamVentana(mainWin, ...tamVentanaDe(view));
+  // Los tiempos de la que entra, cuando ha terminado de entrar (antes se repintaría a mitad).
+  setTimeout(() => framesDeVentana(true).forEach(f => { try { f.send('state', getSerializableState()); } catch {} }), 650);
+}
+// Las vistas de la ventana única (todas, o solo la que se ve).
+function framesDeVentana(soloLaQueSeVe) {
+  if (settings.dockMode || !mainWin || mainWin.isDestroyed()) return [];
+  let todos = [];
+  try { todos = mainWin.webContents.mainFrame.frames || []; } catch { return []; }
+  const ficheros = soloLaQueSeVe ? [DOCK_VIEW_FILE[ventanaVista] || 'main.html'] : Object.values(DOCK_VIEW_FILE);
+  return todos.filter(f => { try { return ficheros.some(x => String(f.url || '').includes(x)); } catch { return false; } });
+}
+// La ventana pasa al tamaño nuevo en ~0,26 s, con su centro horizontal y su borde de arriba en el
+// mismo sitio, sin salirse de su pantalla. Maximizada no se toca.
+function animarTamVentana(win, w, h) {
+  if (!win || win.isDestroyed() || win.isMaximized() || win.isFullScreen()) return;
+  clearInterval(win.__animTam);
+  const work = screen.getDisplayMatching(win.getBounds()).workArea;
+  w = Math.min(w, work.width); h = Math.min(h, work.height);
+  const a = win.getBounds();
+  let x = Math.round(a.x + a.width / 2 - w / 2), y = a.y;
+  x = Math.max(work.x, Math.min(x, work.x + work.width - w));
+  y = Math.max(work.y, Math.min(y, work.y + work.height - h));
+  if (a.width === w && a.height === h && a.x === x && a.y === y) return;
+  const t0 = Date.now(), DUR = 260;
+  const facil = (t) => 1 - Math.pow(1 - t, 3);
+  win.__animando = true;
+  const paso = () => {
+    if (win.isDestroyed()) { clearInterval(win.__animTam); return; }
+    const t = Math.min(1, (Date.now() - t0) / DUR), k = facil(t);
+    const r = (p, q) => Math.round(p + (q - p) * k);
+    try { win.setBounds({ x: r(a.x, x), y: r(a.y, y), width: r(a.width, w), height: r(a.height, h) }); } catch {}
+    if (t >= 1) { clearInterval(win.__animTam); setTimeout(() => { win.__animando = false; }, 120); }
+  };
+  win.__animTam = setInterval(paso, 15);
+  paso();
 }
 
 function createSplash() {
@@ -2572,46 +2676,23 @@ function showSplashThenMain() {
 
 function openCalendar() {
   if (settings.dockMode) { dockNavigate('calendar'); return; }
-  rememberView('calendar');
-  if (calendarWin && !calendarWin.isDestroyed()) { calendarWin.show(); calendarWin.focus(); sendStateToWindow(calendarWin); return; }
-  calendarWin = makeWindow('calendar.html', 1280, 760, {
-    minWidth: 760, minHeight: 520,
-    maxWidth: 1600, maxHeight: 1000,
-  });
-  calendarWin.once('ready-to-show', () => { calendarWin.show(); sendStateToWindow(calendarWin); });
-  calendarWin.on('closed', () => { calendarWin = null; });
+  ventanaIr('calendar');
 }
 
 function openSettings() {
   if (settings.dockMode) { dockNavigate('settings'); return; }
-  if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
-  settingsWin = makeWindow('settings.html', 430, 720, {
-    minWidth: 380, minHeight: 420,
-    maxWidth: 560, maxHeight: 900,
-  });
-  settingsWin.once('ready-to-show', () => { settingsWin.show(); settingsWin.webContents.send('settings', { ...settings, appVersion: app.getVersion(), isStore: IS_STORE, versionNueva }); });
-  settingsWin.on('closed', () => { settingsWin = null; });
+  ventanaIr('settings');
 }
 
 function openGroups() {
   if (settings.dockMode) { dockNavigate('groups'); return; }
-  rememberView('groups');
-  if (groupsWin && !groupsWin.isDestroyed()) { groupsWin.show(); groupsWin.focus(); sendStateToWindow(groupsWin); return; }
-  groupsWin = makeWindow('groups.html', 420, 620, {
-    minWidth: 340, minHeight: 420,
-    maxWidth: 700, maxHeight: 1000,
-  });
-  groupsWin.once('ready-to-show', () => { groupsWin.show(); sendStateToWindow(groupsWin); });
-  groupsWin.on('closed', () => { groupsWin = null; });
+  ventanaIr('groups');
 }
 
 // 2.16: Notas, como Tareas: en la barra flotante es una pestaña más; si no, su propia ventana.
 function openNotas() {
   if (settings.dockMode) { dockNavigate('notas'); return; }
-  if (notasWin && !notasWin.isDestroyed()) { notasWin.show(); notasWin.focus(); sendStateToWindow(notasWin); return; }
-  notasWin = makeWindow('notas.html', 980, 760, { minWidth: 360, minHeight: 420, maxWidth: 2400, maxHeight: 1600 });
-  notasWin.once('ready-to-show', () => { notasWin.show(); sendStateToWindow(notasWin); });
-  notasWin.on('closed', () => { notasWin = null; });
+  ventanaIr('notas');
 }
 
 // ── Notas y caja fuerte (2.16) ────────────────────────────────────────────────────
@@ -2864,7 +2945,7 @@ ipcMain.handle('notas-archivos', async (_e, p) => {
     if (accion === 'preparar') {
       let rutas = Array.isArray(p.rutas) ? p.rutas : [];
       if (!rutas.length) {
-        const parent = notasWin && !notasWin.isDestroyed() && notasWin.isVisible() ? notasWin : (dockPanelWin || undefined);
+        const parent = notasWin && !notasWin.isDestroyed() && notasWin.isVisible() ? notasWin : ((settings.dockMode ? dockPanelWin : mainWin) || undefined);
         const r = await dialog.showOpenDialog(parent, { title: 'Adjuntar archivos a la nota', properties: ['openFile', 'multiSelections'] });
         if (r.canceled || !r.filePaths.length) return { ok: false };
         rutas = r.filePaths;
@@ -2921,7 +3002,7 @@ ipcMain.handle('notas-archivos', async (_e, p) => {
     }
     if (accion === 'guardar') {
       const n = notas().find(x => x.id === p.id);
-      const parent = settingsWin && !settingsWin.isDestroyed() && settingsWin.isFocused() ? settingsWin : (notasWin && !notasWin.isDestroyed() ? notasWin : dockPanelWin || undefined);
+      const parent = settingsWin && !settingsWin.isDestroyed() && settingsWin.isFocused() ? settingsWin : (notasWin && !notasWin.isDestroyed() ? notasWin : (settings.dockMode ? dockPanelWin : mainWin) || undefined);
       const a = archivosDe(n).find(x => !p.fichero || x.fichero === p.fichero);
       const { canceled, filePath } = await dialog.showSaveDialog(parent, { title: 'Guardar una copia', defaultPath: path.join(app.getPath('downloads'), a.nombre) });
       if (canceled || !filePath) return { ok: false };
@@ -2957,7 +3038,7 @@ function vigilarRecordatoriosNotas() {
       al: {
         hecha: () => { if (!notas().some(x => x.id === n.id)) return; fotoAntesDe('nota-editar'); editarNota({ id: n.id, hecha: true }); },
         posponer: (p) => editarNota({ id: n.id, recordatorio: Date.now() + Math.max(1, Math.min(525600, Number(p && p.minutos) || 10)) * 60000 }),   // lo elegido con la rueda
-        abrir: () => { openNotas(); setTimeout(() => { [notasWin, dockPanelWin].forEach(w => { try { if (w && !w.isDestroyed()) sendToAllFrames(w, 'abrir-nota', n.id); } catch {} }); }, 700); },
+        abrir: () => { openNotas(); setTimeout(() => { [notasWin, dockPanelWin, mainWin].forEach(w => { try { if (w && !w.isDestroyed()) sendToAllFrames(w, 'abrir-nota', n.id); } catch {} }); }, 700); },
       } });
   });
   saveData(); broadcastState();
@@ -3138,7 +3219,7 @@ function cajaCerrar() {
   const habia = !!cajaNotasMem;
   cajaNotasMem = null; pilaCaja.length = 0; pilaCajaRehacer.length = 0;
   if (habia) { try { broadcastState(); } catch {} }
-  [dockPanelWin, notasWin].forEach(w => sendToAllFrames(w, 'caja-cerrada'));
+  [dockPanelWin, notasWin, mainWin].forEach(w => sendToAllFrames(w, 'caja-cerrada'));
 }
 // Las de antes (título + texto) pasan a notas normales, colocadas en rejilla.
 // 2.18: las notas vuelven a tener secciones propias (en la 2.16 eran las de Tareas). Las que
@@ -3515,7 +3596,8 @@ function broadcastState(opts) {
   // 2.8.5: el tic de cada segundo (solo cambian los tiempos) va solo a lo que se ve. Antes iba
   // también a las ventanas escondidas y al panel plegado, que se repintaban todo el día sin que
   // nadie las viera. Al enseñarse se ponen al día (makeWindow 'show', showDockPanel).
-  const ventanas = [widgetWin, mainWin, calendarWin, groupsWin, notasWin].filter(w => w && !w.isDestroyed() && (!tic || seVe(w)));
+  // 2.19.2: la ventana única lleva las cinco páginas: el tic va solo a la que se ve (como en la barra).
+  const ventanas = [widgetWin, mainWin, calendarWin, groupsWin, notasWin].filter(w => w && !w.isDestroyed() && (!tic || (seVe(w) && w !== mainWin)));
   // El panel del dock lo escucha su iframe (panel/calendario/tareas), no la página que lo
   // envuelve; la barrita (dockWin) no escucha 'state'. Con un cambio de verdad se ponen al
   // día TODAS sus vistas: así la que entra al cambiar de pestaña ya está pintada y no tiene
@@ -3526,6 +3608,7 @@ function broadcastState(opts) {
   let marcos = [];
   if (!tic) marcos = allDockFrames();
   else if (seVe(dockPanelWin)) marcos = activeDockFrames();
+  if (tic && seVe(mainWin) && !mainWin.isMinimized()) marcos = marcos.concat(framesDeVentana(true));
   if (!ventanas.length && !marcos.length) return;   // nadie mira: ni se calcula
   let s;   // 2.14: el tic reutiliza el último estado completo (ver estadoDelTic)
   if (tic) s = estadoDelTic();
@@ -3833,7 +3916,7 @@ ipcMain.on('action', (event, { type, payload }) => {
     // Una vista recién cargada pregunta si el usuario la está viendo ya. Hace falta
     // porque al cambiar de pestaña el iframe se recarga y se pierde el aviso 'dock-expanded'.
     case 'am-i-visible':
-      if (dockExpanded) { try { event.reply('dock-expanded'); } catch {} }
+      if (dockExpanded || (!settings.dockMode && mainWin && !mainWin.isDestroyed() && event.sender === mainWin.webContents && mainWin.isVisible())) { try { event.reply('dock-expanded'); } catch {} }
       if (tourActive) { try { event.reply('tutorial-tour'); } catch {} }
       break;
     // Recorrido asistido: al acabar los pasos de una vista, lleva solo a la siguiente.
@@ -3902,6 +3985,11 @@ ipcMain.on('action', (event, { type, payload }) => {
     case 'dock-collapse-panel':     // la barrita (o su botón) pide cerrarlo
       collapseDockPanel();
       break;
+    // 2.19.2: la ventana única
+    case 'ventana-vista':  ventanaVistaCambiada(payload && payload.view); break;
+    case 'ventana-min':    if (mainWin && !mainWin.isDestroyed()) mainWin.minimize(); break;
+    case 'ventana-max':    if (mainWin && !mainWin.isDestroyed()) { if (mainWin.isMaximized()) mainWin.unmaximize(); else mainWin.maximize(); } break;
+    case 'ventana-cerrar': if (mainWin && !mainWin.isDestroyed()) mainWin.hide(); break;
     case 'dock-view-changed':
       if (payload && payload.view) {
         dockPanelView = payload.view;
@@ -4130,7 +4218,7 @@ ipcMain.on('win-drag', (event, phase) => {
 // El contenido lo genera el renderer (que ya tiene el estado y sabe qué rango exportar).
 ipcMain.handle('export-csv', async (_e, { content, defaultName }) => {
   try {
-    const parent = calendarWin && !calendarWin.isDestroyed() ? calendarWin : undefined;
+    const parent = calendarWin && !calendarWin.isDestroyed() ? calendarWin : (!settings.dockMode && mainWin && !mainWin.isDestroyed() ? mainWin : undefined);
     const baseDir = app.getPath('documents') || app.getPath('home') || app.getPath('desktop') || '';
     const { canceled, filePath } = await dialog.showSaveDialog(parent, {
       title: 'Exportar horas',
@@ -4467,7 +4555,7 @@ async function buscarVersionNueva() {
     const v = versionDelCatalogo(await r.text());
     if (!v || compararVersiones(v, app.getVersion()) <= 0) return;
     versionNueva = v;
-    [settingsWin, dockPanelWin].forEach(w => sendToAllFrames(w, 'version-nueva', v));
+    [settingsWin, dockPanelWin, mainWin].forEach(w => sendToAllFrames(w, 'version-nueva', v));
     // 2.18: el aviso se queda hasta que actualizas o lo pospones (antes se iba solo a los 20 s y no
     // volvía a salir: si no lo veías, no te enterabas). Pospuesto, vuelve cuando toca.
     const pos = settings.versionNuevaPospuesta;
@@ -4579,7 +4667,7 @@ ipcMain.handle('en-llamada', () => appsEnLlamada);
 let nubeSync = null;
 function avisarNube() {
   const e = nubeSync ? nubeSync.estado() : null;
-  [settingsWin, dockPanelWin].forEach(w => sendToAllFrames(w, 'nube-estado', e));
+  [settingsWin, dockPanelWin, mainWin].forEach(w => sendToAllFrames(w, 'nube-estado', e));
 }
 function arrancarNube() {
   try {
@@ -4630,6 +4718,44 @@ function aplicarAjustesDeOtroPC(remotos) {
   // Ajustes abierto: que enseñe lo nuevo (si no, al tocar algo guardaría lo de antes encima).
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', { ...settings, appVersion: app.getVersion(), isStore: IS_STORE, versionNueva });
 }
+// ── Iniciar con Windows (2.19.2) ─────────────────────────────────────────────────
+// En la Store, Cronota arranca con Windows por la tarea de inicio del paquete (StartupTask,
+// TaskId «SlackStartup», el nombre que le pone electron-builder con addAutoLaunchExtension). El
+// registro (setLoginItemSettings) no vale en un paquete MSIX: hay que usar la API de StartupTask con
+// la identidad del paquete. Electron no la trae, así que se le pide a un PowerShell oculto hijo de
+// Cronota (los hijos heredan el paquete). Si el usuario la apagó en Configuración → Inicio o lo
+// impide una directiva, la app no puede encenderla: Ajustes lo dice y ofrece abrir esa pantalla.
+// Fuera de la Store (desarrollo) va por el registro; en modo pruebas no se toca nada de verdad.
+let inicioPruebas = false;
+function inicioWindows(accion) {
+  if (MODO_PRUEBAS) { if (accion === 'on') inicioPruebas = true; if (accion === 'off') inicioPruebas = false; return Promise.resolve(inicioPruebas ? 'enabled' : 'disabled'); }
+  if (!IS_STORE) {
+    try { if (accion === 'on' || accion === 'off') app.setLoginItemSettings({ openAtLogin: accion === 'on' }); } catch {}
+    try { return Promise.resolve(app.getLoginItemSettings().openAtLogin ? 'enabled' : 'disabled'); } catch { return Promise.resolve('desconocido'); }
+  }
+  const ps = [
+    "$ErrorActionPreference = 'Stop'",
+    'Add-Type -AssemblyName System.Runtime.WindowsRuntime',
+    "$m = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1",
+    'function Esperar($op, [Type]$t) { $k = $m.MakeGenericMethod($t).Invoke($null, @($op)); $null = $k.Wait(15000); $k.Result }',
+    '$null = [Windows.ApplicationModel.StartupTask, Windows.ApplicationModel, ContentType = WindowsRuntime]',
+    "$t = Esperar ([Windows.ApplicationModel.StartupTask]::GetAsync('SlackStartup')) ([Windows.ApplicationModel.StartupTask])",
+    accion === 'on' ? '[string](Esperar ($t.RequestEnableAsync()) ([Windows.ApplicationModel.StartupTaskState]))'
+      : accion === 'off' ? '$t.Disable(); [string]$t.State' : '[string]$t.State',
+  ].join('\n');
+  return new Promise((res) => {
+    let salida = '';
+    try {
+      const p = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')],
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      p.stdout.on('data', d => { salida += d; });
+      const corte = setTimeout(() => { try { p.kill(); } catch {} res('desconocido'); }, 20000);
+      p.on('close', () => { clearTimeout(corte); const e = String(salida).trim().split(/\s+/).pop(); res(/^(enabled|disabled|disabledByUser|disabledByPolicy|enabledByPolicy)$/i.test(e) ? e.charAt(0).toLowerCase() + e.slice(1) : 'desconocido'); });
+      p.on('error', () => { clearTimeout(corte); res('desconocido'); });
+    } catch { res('desconocido'); }
+  });
+}
+ipcMain.handle('inicio-windows', (_e, accion) => inicioWindows(accion === 'on' || accion === 'off' ? accion : 'ver'));
 ipcMain.handle('nube-estado', () => (nubeSync ? nubeSync.estado() : null));
 ipcMain.on('nube', (_e, p) => {
   if (!nubeSync) return;
@@ -4753,6 +4879,7 @@ app.whenReady().then(() => {
   ['display-added', 'display-removed', 'display-metrics-changed'].forEach(ev => {
     try {
       screen.on(ev, () => {
+        if (settings.dockMode) apuntarPantallas(ev);
         // Varias pasadas: al desconectar un monitor, Windows tarda un poco en dejar
         // las áreas de trabajo definitivas, y una sola pasada inmediata las coge a medias.
         [0, 400, 1500, 4000].forEach(ms => setTimeout(() => {
