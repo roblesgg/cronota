@@ -376,6 +376,8 @@
   .task-block .tb-time-dur { flex-shrink:0;font-weight:700; }
   .task-block.ghost { opacity:.55;background:var(--accent2)!important;pointer-events:none; }
   .task-block.running { outline:1.5px solid var(--danger);outline-offset:1px; }
+  /* 2.19.2: bloque que empezará a contar a su hora («Empezar a las HH:MM») */
+  .task-block.en-espera { outline:1.5px dashed var(--danger);outline-offset:1px; }
   .task-block.selected { outline:2px solid var(--accent); outline-offset:1px; z-index:4; }
   .task-block.moving { opacity:.35; cursor:grabbing !important; }
   .task-block.move-ghost {
@@ -904,6 +906,7 @@ function calendarStructuralSignature(state) {
   });
   const st = state.settings || {};
   parts.push('d:' + (state.outlookDescartadas || []).join(','));   // 2.12: descartar / Ctrl+Z repinta al momento
+  parts.push('w:' + JSON.stringify(state.esperaEntrada || null));   // 2.19.2: bloque en espera (borde a rayas)
   parts.push(JSON.stringify(st.weekOverrides || {}));
   parts.push(JSON.stringify(st.weekDays || {}));
   return parts.join("|");
@@ -1765,6 +1768,8 @@ function renderDayEntries(col, date) {
       const endH = (to - dayStart) / 3600000;
       const block = document.createElement('div');
       block.className = 'task-block' + (entry.end == null ? ' running' : '');
+      const enEspera = entry.end != null && esperaDe(task.id, entry.start);
+      if (enEspera) block.classList.add('en-espera');
       // Alto real de la entrada, menos un pelo de separación para que dos seguidas no
       // se pisen visualmente. El mínimo solo evita que una entrada de un par de minutos
       // quede impulsable, sin llegar a invadir la siguiente.
@@ -1795,7 +1800,8 @@ function renderDayEntries(col, date) {
       const entryName = (entry.nameAtTime || task.name) +
         (entry.subNameAtTime ? ` · ${entry.subNameAtTime}` : '');
       const memoTip = (task && (task.memo || '').trim()) ? ('\nTarea: ' + task.memo.trim()) : '';
-      block.title = (entry.note ? (entryName + '\nNota: ' + entry.note) : entryName) + memoTip;
+      block.title = (entry.note ? (entryName + '\nNota: ' + entry.note) : entryName) + memoTip
+        + (enEspera ? '\nEmpieza a contar a las ' + horaCorta(entry.start) : '');
       // 2.19: la que está en marcha dice también cuánto lleva (se calcula al pasar el ratón).
       if (entry.end == null) {
         const base = block.title;
@@ -2273,6 +2279,9 @@ const IC = {
 };
 
 function enviar(type, payload) { ipcRenderer.send('action', { type, payload }); }
+// 2.19.2: bloques que aún no han llegado: «Empezar a las HH:MM» los deja en espera sin contar.
+function horaCorta(ms) { return new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }
+function esperaDe(taskId, start) { const w = currentState && currentState.esperaEntrada; return !!(w && w.taskId === taskId && w.start === start); }
 
 function nombreEntrada(task, entry) {
   return (entry.nameAtTime || task.name) + (entry.subNameAtTime ? ` · ${entry.subNameAtTime}` : '');
@@ -2293,6 +2302,11 @@ function abrirMenuEntrada(ev, task, idx, entry, block) {
   } else if (enCurso) {
     // 2.14.6: corre pero su tarea no consta como en marcha (se había quedado colgada): se puede parar.
     items.push({ label: 'Parar', hint: 'Se había quedado en curso', icon: IC.pause, tone: 'danger', run: () => enviar('stop-entry', { taskId: task.id, entryIndex: idx }) });
+} else if (entry.start > Date.now()) {
+    // 2.19.2: todavía no ha llegado: espera sin contar hasta su hora (no se pisa con lo de antes).
+    if (esperaDe(task.id, entry.start)) items.push({ label: 'Cancelar la espera', hint: 'Iba a empezar a las ' + horaCorta(entry.start), icon: IC.pause, tone: 'danger', run: () => enviar('cancelar-espera') });
+    else items.push({ label: 'Empezar a las ' + horaCorta(entry.start), hint: 'Espera sin contar hasta entonces', icon: IC.play, tone: 'success',
+      run: () => enviar('esperar-entrada', { taskId: task.id, entryIndex: idx }) });
 } else {
     items.push({ label: 'Seguir desde ahora', hint: 'Entrada nueva con la misma nota', icon: IC.play, tone: 'success',
       run: () => enviar('switch-task', { taskId: task.id, subId: sub, note: entry.note }) });
@@ -2891,6 +2905,17 @@ function renderPopupQuickActions(task, entryIndex, entry) {
         ipcRenderer.send('action', { type:'restart-task-with-note', payload:{ note } });
         closePopup();
       });
+    }));
+  } else if (entry.end != null && entry.start > Date.now()) {
+    // 2.19.2: bloque que aún no ha llegado (ver abrirMenuEntrada).
+    const label = document.createElement('span');
+    label.className = 'pqa-label';
+    const espera = esperaDe(task.id, entry.start);
+    label.textContent = espera ? 'Empieza a contar a las ' + horaCorta(entry.start) + ':' : 'Aún no ha llegado:';
+    wrap.appendChild(label);
+    if (espera) wrap.appendChild(mkBtn(PQA_ICON_PAUSE, 'Cancelar la espera', 'pqa-danger', () => { enviar('cancelar-espera'); closePopup(); }));
+    else wrap.appendChild(mkBtn(PQA_ICON_PLAY, 'Empezar a las ' + horaCorta(entry.start), 'pqa-success', () => {
+      enviar('esperar-entrada', { taskId: task.id, entryIndex }); closePopup();
     }));
   } else {
     const label = document.createElement('span');

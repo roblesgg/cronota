@@ -866,6 +866,40 @@ function resumeEntry(taskId, entryIndex) {
   saveData(); broadcastState(); resetReminderTimer();
 }
 
+// 2.19.2: «Empezar a las HH:MM». Si en el calendario le das a seguir un bloque que todavía no ha
+// llegado (creas uno a las 11:00 debajo de otro y aún son las 10:57), antes empezaba a contar ya y
+// se solapaba con el de arriba. Ahora se queda en espera SIN SUMAR: lo que esté en marcha sigue, y
+// al llegar su hora se corta justo ahí y este bloque pasa a correr desde su hora de inicio.
+// state.esperaEntrada = { taskId, start } (la entrada se busca por su inicio: el índice cambia).
+function esperarEntrada(taskId, entryIndex) {
+  const task = state.tasks.find(t => t.id === taskId);
+  const entry = task && !task.deleted && task.entries[entryIndex];
+  if (!entry || entry.end == null) return;
+  if (entry.start <= Date.now()) { resumeEntry(taskId, entryIndex); return; }
+  state.esperaEntrada = { taskId, start: entry.start };
+  saveData(); broadcastState();
+}
+function cancelarEspera() {
+  if (!state.esperaEntrada) return;
+  state.esperaEntrada = null;
+  saveData(); broadcastState();
+}
+function vigilarEspera() {
+  const w = state.esperaEntrada;
+  if (!w) return;
+  const task = state.tasks.find(t => t.id === w.taskId && !t.deleted);
+  const idx = task ? task.entries.findIndex(e => e && e.start === w.start && e.end != null) : -1;
+  // El bloque se ha borrado o movido, o la app estuvo cerrada más de 12 h: se olvida la espera.
+  if (idx < 0 || Date.now() - w.start > 12 * 3600000) { cancelarEspera(); return; }
+  if (Date.now() < w.start) return;
+  state.esperaEntrada = null;
+  fotoAntesDe('empezar-en-espera');
+  // Lo que corría se corta a la hora del bloque (no a la de ahora), para que no se pisen.
+  const enCurso = entradaEnCurso(getActiveTask());
+  if (enCurso && enCurso !== task.entries[idx]) enCurso.end = Math.max(enCurso.start, Math.min(Date.now(), w.start));
+  resumeEntry(task.id, idx);
+}
+
 // Color de una tarea nueva: el elegido a mano si el modo es manual; si no, uno al azar de la
 // paleta de su sección (si la tiene) o el siguiente de la rueda de siempre.
 function colorForNewTask(groupId, manualColor) {
@@ -3412,6 +3446,7 @@ function getSerializableState() {
     cajaNotas: cajaClave && Array.isArray(cajaNotasMem) ? cajaNotasMem : null,   // solo abierta
     activeTaskId: state.activeTaskId,
     activeSubId: state.activeSubId || null,
+    esperaEntrada: state.esperaEntrada || null,   // 2.19.2: bloque que empieza a contar a su hora
     todayTotal: totalTodaySeconds(),
     settings,
     trashRetentionDays: TRASH_RETENTION_DAYS,
@@ -3572,6 +3607,8 @@ ipcMain.on('action', (event, { type, payload }) => {
     case 'switch-task':   switchTask(payload.taskId, payload.backMinutes, payload.subId, payload.note); break;
     case 'restart-task-with-note': restartActiveTaskWithNote(payload && payload.note); break;
     case 'resume-entry':  resumeEntry(payload.taskId, payload.entryIndex); break;
+    case 'esperar-entrada': esperarEntrada(payload.taskId, payload.entryIndex); break;   // 2.19.2
+    case 'cancelar-espera': cancelarEspera(); break;
     case 'create-task': {
       const id = createTask(payload.name, payload.color, {
         taskType: payload.taskType,
@@ -4699,6 +4736,8 @@ app.whenReady().then(() => {
   arrancarOutlookYLlamadas();
   arrancarNube();
   setInterval(vigilarReunionesPlaneadas, 20000);   // 2.12
+  setInterval(vigilarEspera, 2000);   // 2.19.2
+  vigilarEspera();
   // No molestar se apaga solo al vencer: dndActive() lo caduca y avisa a las vistas.
   setInterval(() => { if (settings.dndUntil) dndActive(); }, 30000);
 
