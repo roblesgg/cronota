@@ -4457,17 +4457,25 @@ function cerrarYActualizar() {
   try { if (tray) { tray.destroy(); tray = null; } } catch {}
   try { BrowserWindow.getAllWindows().forEach(w => { try { w.destroy(); } catch {} }); } catch {}
   const salir = () => { try { app.exit(0); } catch {} };
-  // 2.18: se actualiza sola. Un cmd aparte espera a que Cronota se cierre, actualiza con winget
-  // desde la Store y la vuelve a abrir. Si winget no está o falla, abre la ficha de la Store
-  // (como antes) para darle a «Actualizar» a mano.
+  // 2.19.2: se actualiza sola de verdad. La 2.18 usaba winget, pero su catálogo da la versión de
+  // Cronota como «Unknown» y siempre contestaba «no hay actualización»: acababa abriendo la Store
+  // (y se veían consolas negras). Ahora src/actualizar-store.ps1 espera a que Cronota se cierre,
+  // pide la actualización a la propia Store (AppInstallManager), la vuelve a abrir al terminar y,
+  // si algo falla, abre la ficha de la Store como antes. Se lanza a través del Explorador para que
+  // corra FUERA del paquete: un hijo normal heredaría el paquete y Windows lo cerraría al instalar.
+  // Registro en %TEMP%\cronota-actualizar.log.
   if (IS_STORE) {
     try {
+      const os = require('os');
+      const ps1 = path.join(os.tmpdir(), 'cronota-actualizar.ps1');
+      const vbs = path.join(os.tmpdir(), 'cronota-actualizar.vbs');
+      // Con BOM: así PowerShell 5 lee bien el UTF-8
+      fs.writeFileSync(ps1, '\ufeff' + fs.readFileSync(path.join(__dirname, 'src', 'actualizar-store.ps1'), 'utf8'));
       const abrir = 'shell:AppsFolder\\' + CRONOTA_PFN + '!imputame';
-      const orden = 'timeout /t 3 /nobreak >nul & '
-        + 'winget upgrade --id 9NXSJVW6BXQF --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity'
-        + ' && start "" "' + abrir + '"'
-        + ' || start "" "ms-windows-store://pdp/?productid=9NXSJVW6BXQF"';
-      require('child_process').spawn('cmd.exe', ['/d', '/s', '/c', '"' + orden + '"'], { detached: true, windowsHide: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
+      const orden = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + ps1 + '" -Esperar ' + process.pid + ' -Abrir "' + abrir + '"';
+      // wscript con ventana 0: nada de consolas a la vista
+      fs.writeFileSync(vbs, 'CreateObject("WScript.Shell").Run "' + orden.replace(/"/g, '""') + '", 0, False\r\n', 'latin1');
+      require('child_process').spawn('explorer.exe', [vbs], { detached: true, stdio: 'ignore' }).unref();
       setTimeout(salir, 200);
       return;
     } catch {}
