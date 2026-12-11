@@ -362,6 +362,20 @@ WHATS_NEW['2.19.2'] = { title: 'Novedades de Cronota 2.19.2', steps: [
     text:'«Cerrar y actualizar» ya instala la versión nueva desde la Store y vuelve a abrir Cronota, sin ventanas negras.' },
 ] };
 
+// 2.19.3: calendario renovado (tarjetas, animaciones, zoom, subtareas al crear) e iniciar con Windows encendido.
+WHATS_NEW['2.19.3'] = { title: 'Novedades de Cronota 2.19.3', steps: [
+  { icon:'calendar', title:'Un calendario más claro',
+    text:'Tarjetas planas y redondeadas que se leen aunque duren 5 minutos. Al dejar el ratón encima de una que no cabe, viene hacia delante con todos sus datos: nombre, horas, nota y nota fija.' },
+  { icon:'spark', title:'Todo animado',
+    text:'Lo que vas a crear se ve en transparente mientras lo eliges y se vuelve sólido al guardarlo. «Alargar hasta ahora» avanza a la vista y lo que borras se desvanece.' },
+  { icon:'screen', title:'Zoom en el calendario',
+    text:'Con − y + arriba a la derecha (o Ctrl y la rueda) haces las horas más altas o más bajas. Se queda como lo dejes.' },
+  { icon:'cursor', title:'Subtareas al crear',
+    text:'Al crear una entrada en el calendario puedes elegir su subtarea o crear una nueva, también si la tarea es nueva.' },
+  { icon:'reloj', title:'Se abre al encender el PC',
+    text:'«Iniciar con Windows» viene activado y ya muestra su estado real. Si no lo quieres, se apaga en Ajustes → General.' },
+] };
+
 const TRASH_RETENTION_DAYS = 30;   // cuánto tiempo se puede restaurar una tarea desde la papelera
 const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
