@@ -1085,10 +1085,20 @@ const tipTarjeta = (() => {
     ], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
     a.onfinish = volver;
   }
+  // ¿La tarjeta ya enseña todo? Entonces no hace falta traerla delante.
+  const recortado = n => !n || !n.offsetParent || n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1;
+  function leFaltaAlgo(b) {
+    const lineas = String(b._tip || '').split('\n').filter(Boolean);
+    if (b.classList.contains('reunion-block')) return recortado(b.querySelector('.rb-titulo')) || recortado(b.querySelector('.rb-hora')) || lineas.length > 1;
+    if (b.scrollHeight > b.clientHeight + 1) return true;
+    if (recortado(b.querySelector('.tb-name')) || recortado(b.querySelector('.tb-time-range')) || recortado(b.querySelector('.tb-time-dur'))) return true;
+    // Nota: la tarjeta la enseña en su vista previa; «Tarea» (la nota fija) no sale nunca; «Lleva» ya se ve en la duración.
+    return lineas.slice(1).some(t => /^Tarea\b/.test(t) || (/^Nota\b/.test(t) && recortado(b.querySelector('.tb-note-preview span'))));
+  }
   function linea(clase, texto) { const d = document.createElement('div'); d.className = clase; d.textContent = texto; return d; }
   function abrir() {
     actual();
-    if (!el || !el.isConnected || !el._tip || document.querySelector('.cal-app.is-dnd')) return;
+    if (!el || !el.isConnected || !el._tip || document.querySelector('.cal-app.is-dnd') || !leFaltaAlgo(el)) return;
     const r = el.getBoundingClientRect();
     const lineas = String(el._tip).split('\n').filter(Boolean);
     const q = sel => { const n = el.querySelector(sel); return n ? n.textContent.trim() : ''; };
@@ -1116,10 +1126,10 @@ const tipTarjeta = (() => {
     const ancho = Math.min(Math.max(r.width + 24, 260), 360, innerWidth - 16);
     c.style.cssText += ';left:-9999px;top:0;width:' + ancho + 'px';
     document.body.appendChild(c);
-    const alto = Math.max(r.height + 16, c.offsetHeight);
+    const alto = c.offsetHeight;   // lo que ocupan sus datos, aunque sea menos que la tarjeta
     const izq = Math.max(8, Math.min(r.left + r.width / 2 - ancho / 2, innerWidth - ancho - 8));
     const arriba = Math.max(8, Math.min(r.top - 8, innerHeight - alto - 8));
-    c.style.left = izq + 'px'; c.style.top = arriba + 'px'; c.style.width = ancho + 'px';
+    c.style.left = izq + 'px'; c.style.top = arriba + 'px'; c.style.width = ancho + 'px'; c.style.height = alto + 'px';   // fijo: al acabar la animación no da un salto
     el.classList.add('tiene-alante');
     copia = c; origen = r;
     if (reducido()) { c.classList.add('abierta'); return; }
