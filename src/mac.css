@@ -743,6 +743,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
   .cal-app .reunion-block:not(.bajita) .rb-hora { flex-basis: 100%; }
   .cal-app .reunion-block:not(.bajita) .rb-dur { margin-left: 0; }
 }
+/* Zoom del calendario: una pastilla − 100% + junto a «Días». */
+.cal-zoom { display: flex; align-items: center; height: 30px; padding: 0 3px; border-radius: 999px; background: var(--bg2); -webkit-app-region: no-drag; }
+.cal-zoom button { border: none; background: none; color: var(--text2); font-family: inherit; cursor: pointer; height: 24px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; transition: background .12s, color .12s, transform .25s var(--spring); }
+.cal-zoom .cz-btn { width: 26px; font-size: 16px; font-weight: 600; line-height: 1; }
+.cal-zoom .cz-valor { min-width: 44px; padding: 0 4px; font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cal-zoom button:hover { background: var(--bg3); color: var(--text); }
+.cal-zoom button:active { transform: scale(.9); }
+.cal-zoom.min .cz-btn:first-child, .cal-zoom.max .cz-btn:last-child { opacity: .35; }
+.cal-zoom.tope { animation: zoomTope .35s ease; }
+@keyframes zoomTope { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 /* Nombre entero de la lista lateral (pildoraNombre en calendar.html). */
 .nombre-pildora {
   position: fixed; z-index: 9999; pointer-events: none; transform: translateY(-50%);

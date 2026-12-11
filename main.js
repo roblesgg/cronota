@@ -4727,11 +4727,37 @@ function aplicarAjustesDeOtroPC(remotos) {
 // impide una directiva, la app no puede encenderla: Ajustes lo dice y ofrece abrir esa pantalla.
 // Fuera de la Store (desarrollo) va por el registro; en modo pruebas no se toca nada de verdad.
 let inicioPruebas = false;
+// 2.19.3: en la Store, el estado se lee de donde lo guarda Windows (el mismo valor que cambia
+// Configuración → Aplicaciones → Inicio): State 0 apagado, 1 apagado por el usuario, 2 encendido,
+// 3 apagado por la empresa, 4 encendido por la empresa. Sin valor, vale lo del manifiesto
+// (Enabled="true": encendido). En 2.19.2 se preguntaba solo por PowerShell y en la Store fallaba
+// («No se ha podido saber cómo está») aunque estaba encendido.
+const ESTADOS_INICIO = ['disabled', 'disabledByUser', 'enabled', 'disabledByPolicy', 'enabledByPolicy'];
+function inicioDelRegistro() {
+  try {
+    const clave = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\' + CRONOTA_PFN + '\\SlackStartup';
+    const r = require('child_process').spawnSync('reg', ['query', clave, '/v', 'State'], { windowsHide: true, encoding: 'utf8', timeout: 5000 });
+    const m = /State\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(r.stdout || '');
+    if (m) return ESTADOS_INICIO[parseInt(m[1], 16)] || 'desconocido';
+    return r.status === 1 ? 'enabled' : 'desconocido';   // no está el valor: el del manifiesto
+  } catch { return 'desconocido'; }
+}
+function apuntarInicio(texto) {
+  try {
+    const f = path.join(app.getPath('userData'), 'inicio-windows.log');
+    fs.appendFileSync(f, new Date().toISOString() + ' ' + String(texto).slice(0, 2000) + '\n');
+  } catch {}
+}
+
 function inicioWindows(accion) {
   if (MODO_PRUEBAS) { if (accion === 'on') inicioPruebas = true; if (accion === 'off') inicioPruebas = false; return Promise.resolve(inicioPruebas ? 'enabled' : 'disabled'); }
   if (!IS_STORE) {
     try { if (accion === 'on' || accion === 'off') app.setLoginItemSettings({ openAtLogin: accion === 'on' }); } catch {}
     try { return Promise.resolve(app.getLoginItemSettings().openAtLogin ? 'enabled' : 'disabled'); } catch { return Promise.resolve('desconocido'); }
+  }
+  if (accion !== 'on' && accion !== 'off') {
+    const r = inicioDelRegistro();
+    if (r !== 'desconocido') return Promise.resolve(r);
   }
   const ps = [
     "$ErrorActionPreference = 'Stop'",
@@ -4744,15 +4770,18 @@ function inicioWindows(accion) {
       : accion === 'off' ? '$t.Disable(); [string]$t.State' : '[string]$t.State',
   ].join('\n');
   return new Promise((res) => {
-    let salida = '';
+    let salida = '', errores = '';
+    // Si PowerShell no sabe decirlo, se apunta por qué y vale lo que diga el registro.
+    const fallo = (motivo) => { apuntarInicio(accion + ': ' + motivo + ' | salida: ' + salida.trim() + ' | error: ' + errores.trim()); res(inicioDelRegistro()); };
     try {
       const p = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')],
-        { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+        { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
       p.stdout.on('data', d => { salida += d; });
-      const corte = setTimeout(() => { try { p.kill(); } catch {} res('desconocido'); }, 20000);
-      p.on('close', () => { clearTimeout(corte); const e = String(salida).trim().split(/\s+/).pop(); res(/^(enabled|disabled|disabledByUser|disabledByPolicy|enabledByPolicy)$/i.test(e) ? e.charAt(0).toLowerCase() + e.slice(1) : 'desconocido'); });
-      p.on('error', () => { clearTimeout(corte); res('desconocido'); });
-    } catch { res('desconocido'); }
+      p.stderr.on('data', d => { errores += d; });
+      const corte = setTimeout(() => { try { p.kill(); } catch {} fallo('tardó más de 20 s'); }, 20000);
+      p.on('close', () => { clearTimeout(corte); const e = String(salida).trim().split(/\s+/).pop(); if (/^(enabled|disabled|disabledByUser|disabledByPolicy|enabledByPolicy)$/i.test(e)) res(e.charAt(0).toLowerCase() + e.slice(1)); else fallo('respuesta rara'); });
+      p.on('error', (err) => { clearTimeout(corte); fallo('no arrancó: ' + err.message); });
+    } catch (err) { fallo('excepción: ' + err.message); }
   });
 }
 ipcMain.handle('inicio-windows', (_e, accion) => inicioWindows(accion === 'on' || accion === 'off' ? accion : 'ver'));
@@ -4828,7 +4857,18 @@ ipcMain.handle('outlook-estado', async (_e, opts) => {
   return { ...outlook.estado(), estaSemana: n };
 });
 
+// 2.19.3: «Iniciar con Windows» viene encendido. El paquete ya lo trae así (Enabled="true"), pero si
+// alguien lo apagó desde la app, al llegar esta versión se enciende una vez. Si lo apagó en
+// Configuración de Windows (disabledByUser), se respeta: ahí solo puede encenderlo la persona.
+function inicioWindowsPorDefecto() {
+  if (MODO_PRUEBAS || !IS_STORE || settings.inicioWindowsPorDefecto) return;
+  settings.inicioWindowsPorDefecto = true; saveSettings();
+  const r = inicioDelRegistro();
+  if (r === 'disabled') inicioWindows('on').then(e => apuntarInicio('encendido al actualizar: ' + e));
+}
+
 app.whenReady().then(() => {
+  setTimeout(inicioWindowsPorDefecto, 15000);   // sin estorbar al arranque
   // El vigilante de capturas arranca solo cuando alguna ventana se excluye (ver fuente-dxgi).
   DATA_FILE = path.join(app.getPath('userData'), 'imputa-tasks.json');
   SETTINGS_FILE = path.join(app.getPath('userData'), 'imputa-settings.json');

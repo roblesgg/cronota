@@ -620,6 +620,11 @@
       <button class="week-nav-btn" onclick="nextWeek()">›</button>
       <span class="week-label" id="weekLabel">—</span>
       <div style="flex:1"></div>
+      <div class="cal-zoom" id="calZoom" role="group" aria-label="Zoom del calendario">
+        <button type="button" class="cz-btn" onclick="cambiarZoom(-1)" aria-label="Alejar">−</button>
+        <button type="button" class="cz-valor" id="calZoomValor" onclick="ponerZoom(ZOOM_BASE)" aria-label="Volver al 100 %">100%</button>
+        <button type="button" class="cz-btn" onclick="cambiarZoom(1)" aria-label="Acercar">+</button>
+      </div>
       <button class="week-days-btn" id="weekDaysBtn" onclick="abrirMenuDias()">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
         Días
@@ -807,7 +812,9 @@ const { ipcRenderer, shell } = require('electron');
 // Alto de cada hora en la cuadrícula. Dentro de la barra flotante se usa más zoom
 // vertical: el panel es más estrecho, así que las tareas cortas quedaban minúsculas
 // (y para moverse por el día ya está el scroll).
-const ROW_H = 96;   // mismo zoom en ventana y en barra flotante
+// 2.19.3: ya no es fijo: la barrita − 100% + (y Ctrl+rueda) lo cambia; se recuerda en este equipo.
+const ZOOM_BASE = 96, ZOOM_NIVELES = [48, 64, 80, 96, 120, 144, 176, 216];
+let ROW_H = (() => { const z = Number(localStorage.getItem('cronota.calZoom')); return ZOOM_NIVELES.includes(z) ? z : ZOOM_BASE; })();
 // El CSS (alto de cada celda de hora y las líneas de la rejilla) tiene que usar el mismo
 // valor que los cálculos de JS; si no, los bloques quedan desplazados respecto a las horas.
 document.documentElement.style.setProperty('--row-h', ROW_H + 'px');
@@ -2000,6 +2007,56 @@ function renderNowTick(gutter) {
   tick.style.top = (h * ROW_H) + 'px';
   gutter.appendChild(tick);
 }
+
+// ---------- Zoom ----------
+// Cambia el alto de la hora con una animación corta (varios repintados seguidos), dejando quieta
+// la hora que está en el centro de la vista. Las tarjetas se recolocan solas (tamBloque).
+let zoomAnim = null;
+function pintarZoom() {
+  const v = document.getElementById('calZoomValor');
+  if (v) v.textContent = Math.round(ROW_H / ZOOM_BASE * 100) + '%';
+  const z = document.getElementById('calZoom');
+  if (z) { const i = ZOOM_NIVELES.indexOf(ROW_H); z.classList.toggle('min', i === 0); z.classList.toggle('max', i === ZOOM_NIVELES.length - 1); }
+}
+function cambiarZoom(d) {
+  const destino = zoomAnim ? zoomAnim.destino : ROW_H;
+  let i = ZOOM_NIVELES.indexOf(destino);
+  if (i < 0) i = ZOOM_NIVELES.indexOf(ZOOM_BASE);
+  const j = Math.max(0, Math.min(ZOOM_NIVELES.length - 1, i + d));
+  if (ZOOM_NIVELES[j] !== destino) ponerZoom(ZOOM_NIVELES[j]);
+  else { const z = document.getElementById('calZoom'); if (z) { z.classList.remove('tope'); void z.offsetWidth; z.classList.add('tope'); } }
+}
+function ponerZoom(destino) {
+  if (!ZOOM_NIVELES.includes(destino)) return;
+  localStorage.setItem('cronota.calZoom', String(destino));
+  const el = document.getElementById('gridScroll');
+  const centro = el ? (el.scrollTop + el.clientHeight / 2) / ROW_H : 12;
+  if (zoomAnim) clearTimeout(zoomAnim.reloj);
+  const desde = ROW_H, t0 = Date.now(), MS = 240;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const paso = () => {
+    const p = reduce ? 1 : Math.min(1, (Date.now() - t0) / MS), e = 1 - Math.pow(1 - p, 3);
+    ROW_H = Math.round(desde + (destino - desde) * e);
+    document.documentElement.style.setProperty('--row-h', ROW_H + 'px');
+    forceNextRenderWeek = true;
+    renderWeek();
+    if (el) el.scrollTop = Math.max(0, centro * ROW_H - el.clientHeight / 2);
+    pintarZoom();
+    if (p < 1) zoomAnim = { destino, reloj: setTimeout(paso, 16) };
+    else zoomAnim = null;
+  };
+  paso();
+}
+// Ctrl + rueda sobre la cuadrícula: acerca o aleja (un nivel por golpe de rueda).
+document.addEventListener('DOMContentLoaded', () => {
+  pintarZoom();
+  const el = document.getElementById('gridScroll');
+  if (el) el.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    cambiarZoom(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+});
 
 function scrollToNow() {
   const el = document.getElementById('gridScroll');
