@@ -692,6 +692,15 @@
       </div>
     </div>
 
+    <!-- 2.19.3: subtarea de la entrada nueva: una que ya exista o una nueva (también si la tarea es nueva). -->
+    <div id="popupCrearSub" style="display:none;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="back-label" style="flex-shrink:0">Subtarea</span>
+        <select id="popupCrearSubSel" style="flex:1"></select>
+      </div>
+      <input type="text" id="popupCrearSubNombre" placeholder="Nombre de la subtarea nueva..." maxlength="120" style="display:none">
+    </div>
+
     <div class="popup-time-row">
       <label class="pop-time"><span>Empieza</span><input type="time" id="popupStart"></label>
       <svg class="pop-time-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -1764,6 +1773,7 @@ ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
       e.stopPropagation();
       abrirNuevaEntrada(date, startH, endH);
       popupCtx.reunionId = r.id;   // savePopup lo manda: el proceso principal recorta solapes y evita repetirla
+      pintarCrearSub();   // desde Outlook no va la fila de subtarea
       const ya = Date.now();
       document.getElementById('popupTitle').textContent = r.inicio > ya ? 'Añadir desde Outlook · aún no ha empezado'
         : r.fin > ya ? 'Añadir desde Outlook · está pasando ahora' : 'Añadir desde Outlook';
@@ -2745,6 +2755,9 @@ function openCreatePopup(date, startHour, endHour) {
   popupSelectedTaskId = first ? first.id : '__new__';
   poblarPopupNewTaskSection();
   renderTaskPicker();
+  document.getElementById('popupCrearSubSel').dataset.tarea = '';
+  document.getElementById('popupCrearSubNombre').value = '';
+  pintarCrearSub();
 
   document.getElementById('popupStart').value = hourToHHMM(startHour);
   document.getElementById('popupEnd').value = hourToHHMM(endHour);
@@ -2972,6 +2985,7 @@ function firmaSubtareas(task, entry) {
 }
 
 function renderPopupSubtasks(task, entry) {
+  document.getElementById('popupCrearSub').style.display = 'none';   // esa es la de crear
   const fila = document.getElementById('popupSubRow');
   // En una tarea eliminada el registro se mira, no se toca.
   if (task.deleted) { fila.style.display = 'none'; return; }
@@ -3258,8 +3272,33 @@ function alternarNuevaTarea(forzarNueva) {
   }
 }
 
+// Fila «Subtarea» de la entrada nueva: sus subtareas, «Sin subtarea» y «+ Nueva subtarea…»
+// (que abre un campo para el nombre; la crea el proceso principal al guardar). En una tarea
+// nueva solo hay «Sin subtarea» y «+ Nueva subtarea…». Desde Outlook no sale.
+function pintarCrearSub() {
+  const caja = document.getElementById('popupCrearSub');
+  const esNueva = popupSelectedTaskId === '__new__';
+  const t = !esNueva && ((currentState && currentState.tasks) || []).find(x => x.id === popupSelectedTaskId);
+  if (popupMode !== 'create' || (popupCtx && popupCtx.reunionId) || (!esNueva && !t)) { caja.style.display = 'none'; return; }
+  caja.style.display = 'flex';
+  const sel = document.getElementById('popupCrearSubSel');
+  const prev = sel.dataset.tarea === String(popupSelectedTaskId) ? sel.value : '';
+  sel.innerHTML = '';
+  const opcion = (v, texto) => { const o = document.createElement('option'); o.value = v; o.textContent = texto; sel.appendChild(o); };
+  opcion('', 'Sin subtarea');
+  ((t && t.subtasks) || []).forEach(sb => opcion(sb.id, sb.name));
+  opcion('__nueva__', '+ Nueva subtarea…');
+  sel.dataset.tarea = String(popupSelectedTaskId);
+  sel.value = [...sel.options].some(o => o.value === prev) ? prev : '';
+  const nombre = document.getElementById('popupCrearSubNombre');
+  const ver = () => { nombre.style.display = sel.value === '__nueva__' ? '' : 'none'; };
+  ver();
+  sel.onchange = () => { ver(); if (sel.value === '__nueva__') setTimeout(() => nombre.focus(), 0); };
+}
+
 function onPopupTaskChange() {
   if (popupMode !== 'create') return;
+  pintarCrearSub();
   const isNew = popupSelectedTaskId === '__new__';
   document.getElementById('popupNewTaskFields').style.display = isNew ? 'flex' : 'none';
   document.getElementById('popupTaskPicker').style.display = isNew ? 'none' : '';
@@ -3380,6 +3419,16 @@ function savePopup() {
   if (endMs !== null && endMs <= startMs) { showAlertPopup('La hora de fin debe ser posterior al inicio'); return; }
   const note = document.getElementById('popupNote').value.trim();
 
+  // Subtarea elegida (o nueva) de la entrada que se crea.
+  let subId, newSubName;
+  if (popupMode === 'create' && document.getElementById('popupCrearSub').style.display !== 'none') {
+    const v = document.getElementById('popupCrearSubSel').value;
+    if (v === '__nueva__') {
+      newSubName = document.getElementById('popupCrearSubNombre').value.trim();
+      if (!newSubName) { showAlertPopup('Ponle un nombre a la subtarea'); return; }
+    } else if (v) subId = v;
+  }
+
   if (popupMode === 'create') {
     recienCreada = { taskId: (popupSelectedTaskId && popupSelectedTaskId !== '__new__') ? popupSelectedTaskId : null, startMs, endMs, t: Date.now() };
     const bor = document.querySelector('.task-block.borrador');
@@ -3397,9 +3446,9 @@ function savePopup() {
       const name = document.getElementById('popupNewTaskName').value.trim();
       if (!name) { showAlertPopup('Ponle un nombre a la tarea'); return; }
       const newTaskGroupId = document.getElementById('popupNewTaskSection').value || undefined;
-      ipcRenderer.send('action', { type:'add-calendar-entry', payload:{ taskId:null, newTaskName:name, newTaskColor:popupColor, newTaskGroupId, startMs, endMs, note, reunionId: popupCtx.reunionId } });
+      ipcRenderer.send('action', { type:'add-calendar-entry', payload:{ taskId:null, newTaskName:name, newTaskColor:popupColor, newTaskGroupId, startMs, endMs, note, subId, newSubName, reunionId: popupCtx.reunionId } });
     } else {
-      ipcRenderer.send('action', { type:'add-calendar-entry', payload:{ taskId:popupSelectedTaskId, startMs, endMs, note, reunionId: popupCtx.reunionId } });
+      ipcRenderer.send('action', { type:'add-calendar-entry', payload:{ taskId:popupSelectedTaskId, startMs, endMs, note, subId, newSubName, reunionId: popupCtx.reunionId } });
     }
   } else if (popupMode === 'edit') {
     // El nombre que se manda aquí es solo de ESTA entrada (entry.nameAtTime): no

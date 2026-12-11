@@ -1250,7 +1250,7 @@ function deleteEntry(taskId, entryIndex) {
   saveData(); broadcastState();
 }
 
-function addCalendarEntry(taskId, newTaskName, newTaskColor, startMs, endMs, note, subId, newTaskGroupId) {
+function addCalendarEntry(taskId, newTaskName, newTaskColor, startMs, endMs, note, subId, newTaskGroupId, newSubName) {
   let task = state.tasks.find(t => t.id === taskId);
   if (!task && newTaskName) {
     const id = Date.now().toString();
@@ -1263,6 +1263,14 @@ function addCalendarEntry(taskId, newTaskName, newTaskColor, startMs, endMs, not
     state.tasks.push(task);
   }
   if (!task || startMs == null) return;
+  // 2.19.3: subtarea nueva desde el calendario (si ya hay una con ese nombre, se usa esa).
+  const nuevaSub = String(newSubName || '').trim().slice(0, 120);
+  if (!subId && nuevaSub) {
+    if (!Array.isArray(task.subtasks)) task.subtasks = [];
+    let sub = task.subtasks.find(x => x.name.toLowerCase() === nuevaSub.toLowerCase());
+    if (!sub) { sub = { id: `${Date.now()}-${task.subtasks.length}`, name: nuevaSub }; task.subtasks.push(sub); }
+    subId = sub.id;
+  }
   const entry = { start: startMs, end: endMs || null, nameAtTime: task.name };
   const n = (note || '').trim().slice(0, 500);
   if (n) entry.note = n;
@@ -3889,7 +3897,7 @@ ipcMain.on('action', (event, { type, payload }) => {
       break;
     case 'add-calendar-entry':
       if (payload && payload.reunionId) { anadirReunion(payload); break; }   // 2.12: desde Outlook
-      addCalendarEntry(payload.taskId, payload.newTaskName, payload.newTaskColor, payload.startMs, payload.endMs, payload.note, payload.subId, payload.newTaskGroupId);
+      addCalendarEntry(payload.taskId, payload.newTaskName, payload.newTaskColor, payload.startMs, payload.endMs, payload.note, payload.subId, payload.newTaskGroupId, payload.newSubName);
       break;
     case 'archive-purge': archivePurge(payload && payload.taskIds); break;
     case 'save-settings': {
