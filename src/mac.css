@@ -684,6 +684,65 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
 }
 @keyframes naceTexto { 0%, 35% { color: var(--text); } 60%, 100% { color: var(--blk-txt, #fff); } }
 @keyframes tarjetaBrillo { to { transform: translateX(110%); } }
+/* «Alargar hasta ahora»: mientras crece, un rayo de luz baja por la tarjeta y brilla con su color. */
+.cal-app .task-block.alarga { animation: alargaBrillo 1.2s ease both; z-index: 3; }
+.cal-app .task-block.alarga::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 45%; pointer-events: none; z-index: 2;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.3), transparent);
+  animation: alargaRayo 1.1s cubic-bezier(.4,0,.2,1) both;
+}
+@keyframes alargaRayo { from { transform: translateY(-100%); } to { transform: translateY(260%); } }
+@keyframes alargaBrillo {
+  0%   { box-shadow: 0 0 0 0 transparent; }
+  45%  { box-shadow: 0 10px 26px -6px var(--c), 0 0 0 2px color-mix(in srgb, var(--c) 45%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+/* Al borrar: un respingo y se encoge hacia su centro, perdiendo el color y difuminándose. */
+.cal-app .task-block.se-va { pointer-events: none; z-index: 3; animation: tarjetaSeVa .5s cubic-bezier(.5,0,.75,0) forwards !important; }
+.cal-app .task-block.se-va .tb-handle { display: none; }
+@keyframes tarjetaSeVa {
+  0%   { transform: none; opacity: 1; filter: none; }
+  22%  { transform: scale(1.04); opacity: 1; filter: brightness(1.15); }
+  100% { transform: scale(.55, .15); opacity: 0; filter: blur(8px) saturate(0); }
+}
+/* 2.19.3: sugerencias de Outlook con la forma de las tarjetas nuevas y la pinta de la
+   preselección (aún no son tuyas): translúcidas con el azul de Outlook y un filo fino.
+   Título a todo lo ancho, las horas debajo y la duración en pastilla; las cortas, en una fila. */
+.cal-app .reunion-block {
+  border-radius: 20px; padding: 10px 12px; border: none;
+  display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: 8px; row-gap: 4px;
+  background: color-mix(in srgb, #28a8ea 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #28a8ea 55%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+}
+.cal-app .reunion-block::before { content: none; }
+.cal-app .reunion-block:hover {
+  transform: scale(1.015); border: none;
+  box-shadow: inset 0 0 0 1.5px #28a8ea, 0 0 0 4px color-mix(in srgb, #28a8ea 18%, transparent), 0 10px 22px -10px rgba(0,0,0,.55);
+}
+:root[data-scheme="light"] .cal-app .reunion-block {
+  background: color-mix(in srgb, #28a8ea 12%, rgba(255,255,255,.5)); border: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #0f6cbd 45%, transparent);
+}
+.cal-app .reunion-block .rb-titulo { flex: 1 1 100%; min-width: 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25;
+  white-space: normal; overflow-wrap: normal; word-break: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cal-app .reunion-block .rb-hora { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text2); }
+.cal-app .reunion-block .rb-dur { margin-left: auto; flex-shrink: 0; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  padding: 2px 8px; border-radius: 999px; line-height: 1.3; color: var(--text); background: color-mix(in srgb, #28a8ea 26%, transparent); }
+.cal-app .reunion-block .rb-imputar { flex-basis: auto; }
+.cal-app .reunion-block .rb-descartar { top: 8px; right: 8px; }
+.cal-app .reunion-block:not(.bajita) { padding-bottom: 10px; }
+/* Las cortas: una fila con el título y la duración (y el icono de Outlook a la derecha). */
+.cal-app .reunion-block.bajita { flex-wrap: nowrap; padding: 0 44px 0 12px; }
+.cal-app .reunion-block.bajita .rb-titulo { flex: 1 1 auto; display: block; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
+.cal-app .reunion-block.bajita .rb-dur { margin-left: 0; padding: 1px 7px; display: none; }
+@container (min-width: 200px) { .cal-app .reunion-block.bajita .rb-dur { display: inline-block; } }
+.cal-app .reunion-block.bajita:hover .rb-dur { display: none; }
+/* Columna estrecha: horas y pastilla una debajo de otra, como en las tarjetas. */
+@container (max-width: 150px) {
+  .cal-app .reunion-block:not(.bajita) .rb-hora { flex-basis: 100%; }
+  .cal-app .reunion-block:not(.bajita) .rb-dur { margin-left: 0; }
+}
 /* Nombre entero de la lista lateral (pildoraNombre en calendar.html). */
 .nombre-pildora {
   position: fixed; z-index: 9999; pointer-events: none; transform: translateY(-50%);
@@ -694,6 +753,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
 }
 @media (prefers-reduced-motion: reduce) {
+  .cal-app .task-block.alarga, .cal-app .task-block.alarga::before,
   .cal-app .task-block.ghost, .cal-app .task-block.ghost::after, .cal-app .task-block.nace, .cal-app .task-block.nace::before,
   .cal-app .task-block.nace::after, .cal-app .task-block.nace > * { animation: none !important; }
 }

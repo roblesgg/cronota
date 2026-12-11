@@ -1055,9 +1055,9 @@ function renderTotalsInto(listId, totals, vacio) {
       (task.id === currentState.activeTaskId ? ' active-task' : '');
     item._nombre = task.name; item.dataset.clave = listId + ':' + task.id;   // 2.19.3: si se corta, sale entero en una píldora al dejar el ratón 1 s (pildoraNombre)
     item.innerHTML = `
-      <div class="legend-dot" style="background:${task.color}" title="Cambiar color"></div>
+      <div class="legend-dot" style="background:${task.color}"></div>
       <span class="legend-name">${task.name}${task.deleted ? ' <span class="legend-deleted-tag">(eliminada)</span>' : ''}</span>
-      <span class="day-total-time" title="Clic: en horas o en decimales">${fmtHoras(secs * 1000)}</span>`;
+      <span class="day-total-time">${fmtHoras(secs * 1000)}</span>`;
     // 2.8.3: el clic ya no oculta sus bloques (no era práctico); el derecho la arranca.
     item.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); abrirMenuTareaLista(e, task); };
     // El punto de color cambia el color; y el tiempo, el formato de las horas.
@@ -1619,10 +1619,11 @@ function pintarReuniones(col, date) {
 ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
     const t = document.createElement('div'); t.className = 'rb-titulo'; t.textContent = r.titulo;
     const h = document.createElement('div'); h.className = 'rb-hora'; h.textContent = hora + ' ';
+    const du = document.createElement('span'); du.className = 'rb-dur'; du.textContent = formatDur(r.fin - r.inicio);   // 2.19.3: como en las tarjetas
     const i = document.createElement('span'); i.className = 'rb-imputar';
     i.innerHTML = '<span>Añadir</span><span class="rb-largo">desde Outlook</span>';
     const x = document.createElement('button'); x.type = 'button'; x.className = 'rb-descartar'; x.textContent = '×'; x.title = 'Descartar esta reunión (Ctrl+Z la recupera)';
-    b.appendChild(t); b.appendChild(h); b.appendChild(i); b.appendChild(x); b.appendChild(marcaOutlook(r.inicio));
+    b.appendChild(t); b.appendChild(h); b.appendChild(du); b.appendChild(i); b.appendChild(x); b.appendChild(marcaOutlook(r.inicio));
     { const ma = marcaAviso('o:' + r.id); if (ma) b.appendChild(ma); }   // 2.17: tiene aviso
     // 2.17: clic derecho: el menú redondo de la reunión (añadirla a tus horas, avisarme, descartarla).
     b.addEventListener('contextmenu', (e) => {
@@ -1770,7 +1771,7 @@ function updateRunningBlocksLive() {
     block.style.height = blockH + 'px';
     tamBloque(block, blockH);
     const durEl = block.querySelector('.tb-time-dur');
-    if (durEl) durEl.textContent = formatDur(now - startMs);
+    if (durEl && !block.classList.contains('alarga')) durEl.textContent = formatDur(now - startMs);   // mientras crece, cuenta animarAlargo
     const rangeEl = block.querySelector('.tb-time-range');
     if (rangeEl) rangeEl.textContent = timeRangeLabel(startMs, null);
   });
@@ -1919,6 +1920,10 @@ function renderDayEntries(col, date) {
         block.appendChild(bottomHandle);
       }
 
+      if (alargando && alargando.taskId === task.id && alargando.start === entry.start && entry.end == null) {
+        const a = alargando; alargando = null;
+        if (Date.now() - a.t < 5000) animarAlargo(block, a, blockH, entry.start);
+      }
       if (esRecienCreada(task, entry) && !(gotaPendiente && entry.outlookId === gotaPendiente.id)) {
         recienCreada.hecha = true;
         block.classList.add('nace');
@@ -2291,6 +2296,17 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// 2.19.3: al borrar, la tarjeta se encoge hacia su centro difuminándose y, al acabar, se borra.
+function borrarAnimado(taskId, start, borrar) {
+  const b = document.querySelector(`.task-block[data-task-id="${CSS.escape(String(taskId))}"][data-start-ms="${start}"]`);
+  if (!b || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { borrar(); return; }
+  b.classList.add('se-va');
+  let hecho = false;
+  const fin = () => { if (hecho) return; hecho = true; borrar(); };
+  b.addEventListener('animationend', (e) => { if (e.target === b) fin(); });
+  setTimeout(fin, 600);
+}
+
 function confirmarEliminarEntrada(task, idx) {
   const entry = task.entries[idx];
   if (!entry) return;
@@ -2302,7 +2318,11 @@ function confirmarEliminarEntrada(task, idx) {
       const actual = (currentState.tasks || []).find(t => t.id === task.id);
       const i = actual ? findEntryIndex(actual, entry.start, idx) : -1;
       if (i < 0) return;
-      ipcRenderer.send('action', { type: 'delete-entry', payload: { taskId: task.id, entryIndex: i } });
+      borrarAnimado(task.id, entry.start, () => {
+        const ahora = (currentState.tasks || []).find(t => t.id === task.id);
+        const j = ahora ? findEntryIndex(ahora, entry.start, i) : -1;
+        if (j >= 0) ipcRenderer.send('action', { type: 'delete-entry', payload: { taskId: task.id, entryIndex: j } });
+      });
       toast('Entrada eliminada', 'borrar');
     });
 }
@@ -2371,6 +2391,32 @@ const IC = {
 };
 
 function enviar(type, payload) { ipcRenderer.send('action', { type, payload }); }
+// 2.19.3: «Alargar hasta ahora» animado. Se apunta el alto que tenía la tarjeta y, cuando vuelve
+// pintada ya en marcha, crece desde ahí hasta ahora mientras la duración cuenta hacia arriba.
+let alargando = null;
+function pedirAlargar(task, entryIndex) {
+  const entry = task.entries[entryIndex];
+  if (entry) {
+    const b = document.querySelector(`.task-block[data-task-id="${CSS.escape(String(task.id))}"][data-start-ms="${entry.start}"]`);
+    alargando = { taskId: task.id, start: entry.start, alto: b ? b.offsetHeight : null, durIni: (entry.end || entry.start) - entry.start, t: Date.now() };
+  }
+  enviar('resume-entry', { taskId: task.id, entryIndex });
+}
+function animarAlargo(block, a, alto, start) {
+  const MS = 1100;
+  block.classList.add('alarga');
+  if (a.alto && a.alto < alto - 1) {
+    block.animate([{ height: a.alto + 'px' }, { height: alto + 'px' }], { duration: MS, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
+  const durEl = block.querySelector('.tb-time-dur'), t0 = Date.now();
+  const paso = () => {
+    const p = Math.min(1, (Date.now() - t0) / MS), e = 1 - Math.pow(1 - p, 3);
+    const fin = Date.now() - start;
+    if (durEl) durEl.textContent = formatDur(Math.round(a.durIni + (fin - a.durIni) * e));
+    if (p < 1) setTimeout(paso, 30); else block.classList.remove('alarga');
+  };
+  paso();
+}
 // 2.19.2: bloques que aún no han llegado: «Empezar a las HH:MM» los deja en espera sin contar.
 function horaCorta(ms) { return new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }
 function esperaDe(taskId, start) { const w = currentState && currentState.esperaEntrada; return !!(w && w.taskId === taskId && w.start === start); }
@@ -2405,7 +2451,7 @@ function abrirMenuEntrada(ev, task, idx, entry, block) {
     if (!enCurso) items.push({ label: 'Alargar hasta ahora', hint: 'Esta misma, sin cortar', icon: IC.extend, tone: 'accent',
       run: () => showConfirmPopup('Alargar entrada',
         'Esta entrada se alarga desde su hora de inicio hasta ahora mismo, en vez de crear una nueva.',
-        'Alargar', () => enviar('resume-entry', { taskId: task.id, entryIndex: idx })) });
+        'Alargar', () => pedirAlargar(task, idx)) });
   }
   items.push(
     { label: 'Copiar', hint: 'Ctrl+C', icon: IC.copy, run: () => { calDnD.markSelected(bloqueDe(task.id, entry.start), task.id, entry.start); calDnD.copySelected(); } },
@@ -3027,7 +3073,7 @@ function renderPopupQuickActions(task, entryIndex, entry) {
         'Alargar entrada',
         'Esto alargará esta entrada (desde su hora de inicio original) hasta ahora mismo, en vez de crear una nueva.',
         'Alargar',
-        () => { ipcRenderer.send('action', { type:'resume-entry', payload:{ taskId: task.id, entryIndex } }); closePopup(); }
+        () => { pedirAlargar(task, entryIndex); closePopup(); }
       );
     }));
   }
@@ -3221,7 +3267,13 @@ function savePopup() {
 
 function deletePopupEntry() {
   if (popupMode !== 'edit') return;
-  ipcRenderer.send('action', { type:'delete-entry', payload:{ taskId:popupCtx.task.id, entryIndex:popupCtx.entryIndex } });
+  const tarea = popupCtx.task, idx = popupCtx.entryIndex, ent = tarea.entries[idx];
+  if (ent) borrarAnimado(tarea.id, ent.start, () => {
+    const ahora = (currentState.tasks || []).find(t => t.id === tarea.id);
+    const j = ahora ? findEntryIndex(ahora, ent.start, idx) : -1;
+    if (j >= 0) ipcRenderer.send('action', { type:'delete-entry', payload:{ taskId: tarea.id, entryIndex: j } });
+  });
+  else ipcRenderer.send('action', { type:'delete-entry', payload:{ taskId: tarea.id, entryIndex: idx } });
   closePopup();
 }
 
