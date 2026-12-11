@@ -754,17 +754,27 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
 .cal-zoom.min .cz-btn:first-child, .cal-zoom.max .cz-btn:last-child { opacity: .35; }
 .cal-zoom.tope { animation: zoomTope .35s ease; }
 @keyframes zoomTope { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
-/* Píldora de las tarjetas del calendario (tipTarjeta): nombre en negrita y debajo lo demás. */
-.tip-tarjeta {
-  position: fixed; z-index: 9999; pointer-events: none; max-width: 300px; box-sizing: border-box;
-  padding: 8px 13px 9px 12px; border-radius: 16px; font-size: 12px; line-height: 1.4; color: var(--text2);
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 12px 28px -12px rgba(0,0,0,.6);
-  border-left: 3px solid var(--c, var(--accent));
+/* Tarjeta que viene hacia delante al dejar el ratón encima (tipTarjeta en calendar.html). */
+.tarjeta-alante {
+  position: fixed; z-index: 9999; pointer-events: none; box-sizing: border-box; overflow: hidden;
+  border-radius: 22px; padding: 12px 15px 13px;
+  box-shadow: 0 22px 44px -16px rgba(0,0,0,.7), 0 6px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.22);
 }
-.tip-tarjeta .tt-titulo { font-size: 13px; font-weight: 650; color: var(--text); margin-bottom: 1px; overflow-wrap: break-word; }
-.tip-tarjeta .tt-linea { overflow-wrap: break-word; }
+.tarjeta-alante.es-reunion {
+  background: color-mix(in srgb, #28a8ea 22%, var(--surface)) !important; color: var(--text) !important;
+  box-shadow: 0 22px 44px -16px rgba(0,0,0,.7), inset 0 0 0 1.5px color-mix(in srgb, #28a8ea 60%, transparent);
+}
+.tarjeta-alante .ta-cuerpo { display: flex; flex-direction: column; gap: 6px; opacity: 0; transform: translateY(4px); transition: opacity .2s ease .12s, transform .25s ease .12s; }
+.tarjeta-alante.abierta .ta-cuerpo { opacity: 1; transform: none; }
+.tarjeta-alante .ta-nombre { font-size: 14px; font-weight: 650; line-height: 1.3; overflow-wrap: break-word; }
+.tarjeta-alante .ta-fila { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.tarjeta-alante .ta-horas { opacity: .85; font-variant-numeric: tabular-nums; }
+.tarjeta-alante .ta-dur { margin-left: auto; padding: 2px 9px; border-radius: 999px; background: rgba(0,0,0,.2); font-weight: 650; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tarjeta-alante.running .ta-dur::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; animation: legendPulse 1.4s ease-in-out infinite; }
+.tarjeta-alante .ta-dato { font-size: 12px; line-height: 1.4; opacity: .92; overflow-wrap: break-word; white-space: pre-wrap; }
+.tarjeta-alante .ta-etq { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .65; margin-bottom: 1px; }
+.cal-app .task-block.tiene-alante, .cal-app .reunion-block.tiene-alante { opacity: .35; transition: opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { .tarjeta-alante .ta-cuerpo { transition: none; } }
 /* Nombre entero de la lista lateral (pildoraNombre en calendar.html). */
 .nombre-pildora {
   position: fixed; z-index: 9999; pointer-events: none; transform: translateY(-50%);

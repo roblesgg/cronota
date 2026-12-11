@@ -1045,18 +1045,13 @@ const pildoraNombre = (() => {
   return { cerrar };
 })();
 
-// 2.19.3: lo que antes salía en el recuadro de Windows al pasar por una tarjeta (nombre entero,
-// nota, lo que lleva...) sale en una píldora propia si el ratón se queda 1 s quieto encima.
-// La primera línea va en negrita. Se cierra al salir, al hacer clic, arrastrar o con la rueda.
+// 2.19.3: al dejar el ratón quieto sobre una tarjeta (o una sugerencia de Outlook) viene hacia
+// delante: se levanta, crece y enseña todos sus datos (nombre entero, horas, duración, nota, lo
+// que lleva...). Al salir vuelve atrás encogiendo hasta su sitio. Es una copia flotante que no
+// coge el ratón: los clics y el arrastre siguen yendo a la tarjeta de debajo.
 const tipTarjeta = (() => {
-  let reloj = null, el = null, pild = null, x = 0, y = 0;
-  function cerrar() {
-    clearTimeout(reloj); reloj = null; el = null;
-    const p = pild; pild = null;
-    if (!p) return;
-    const a = p.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px) scale(.97)' }], { duration: 140, easing: 'ease-in' });
-    a.onfinish = () => p.remove();
-  }
+  const ESPERA = 600;
+  let reloj = null, el = null, copia = null, origen = null, x = 0, y = 0;
   // El calendario rehace las tarjetas (cada segundo la que está en marcha): se busca la de ahora por su clave.
   const actual = () => {
     if (!el || el.isConnected) return el;
@@ -1065,29 +1060,76 @@ const tipTarjeta = (() => {
     if (nuevo) el = nuevo;
     return nuevo;
   };
+  const reducido = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function cerrar() {
+    clearTimeout(reloj); reloj = null;
+    const c = copia, o = origen, bajo = actual();
+    copia = null; origen = null; el = null;
+    if (!c) return;
+    const volver = () => { c.remove(); if (bajo) bajo.classList.remove('tiene-alante'); };
+    if (reducido()) { volver(); return; }
+    const r = bajo && bajo.isConnected ? bajo.getBoundingClientRect() : o;
+    c.classList.remove('abierta');
+    const a = c.animate([
+      { left: c.style.left, top: c.style.top, width: c.style.width, height: c.offsetHeight + 'px', boxShadow: getComputedStyle(c).boxShadow },
+      { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', boxShadow: '0 0 0 rgba(0,0,0,0)' },
+    ], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    a.onfinish = volver;
+  }
+  function linea(clase, texto) { const d = document.createElement('div'); d.className = clase; d.textContent = texto; return d; }
   function abrir() {
     actual();
-    if (!el || !el.isConnected || !el._tip || document.body.classList.contains('is-dnd')) return;
+    if (!el || !el.isConnected || !el._tip || document.querySelector('.cal-app.is-dnd')) return;
+    const r = el.getBoundingClientRect();
     const lineas = String(el._tip).split('\n').filter(Boolean);
-    const p = document.createElement('div');
-    p.className = 'tip-tarjeta';
-    lineas.forEach((t, n) => { const d = document.createElement('div'); d.className = n ? 'tt-linea' : 'tt-titulo'; d.textContent = t; p.appendChild(d); });
-    const c = el.style.getPropertyValue('--c');
-    if (c) p.style.setProperty('--c', c);
-    document.body.appendChild(p);
-    const r = p.getBoundingClientRect();
-    p.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + 'px';
-    p.style.top = (y + 18 + r.height > innerHeight - 8 ? y - r.height - 12 : y + 18) + 'px';
-    p.animate([{ opacity: 0, transform: 'translateY(-4px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    pild = p;
+    const q = sel => { const n = el.querySelector(sel); return n ? n.textContent.trim() : ''; };
+    const horas = q('.tb-time-range') || q('.rb-hora'), dur = q('.tb-time-dur') || q('.rb-dur');
+    const cs = getComputedStyle(el);
+    const c = document.createElement('div');
+    c.className = 'tarjeta-alante' + (el.classList.contains('reunion-block') ? ' es-reunion' : '') + (el.classList.contains('running') ? ' running' : '');
+    c.style.background = cs.backgroundColor;
+    c.style.color = cs.color;
+    const cuerpo = document.createElement('div'); cuerpo.className = 'ta-cuerpo';
+    cuerpo.appendChild(linea('ta-nombre', lineas[0]));
+    if (horas || dur) {
+      const fila = document.createElement('div'); fila.className = 'ta-fila';
+      if (horas) fila.appendChild(linea('ta-horas', horas));
+      if (dur) fila.appendChild(linea('ta-dur', dur));
+      cuerpo.appendChild(fila);
+    }
+    lineas.slice(1).forEach(t => {
+      const m = /^(Nota|Tarea|Lleva)\b:?\s*(.*)$/.exec(t);
+      if (m && m[1] !== 'Lleva') { const d = linea('ta-dato', m[2]); d.prepend(linea('ta-etq', m[1])); cuerpo.appendChild(d); }
+      else cuerpo.appendChild(linea('ta-dato', t));
+    });
+    c.appendChild(cuerpo);
+    // Mide el tamaño final fuera de la vista: al menos como la tarjeta, como poco 260 px de ancho.
+    const ancho = Math.min(Math.max(r.width + 24, 260), 360, innerWidth - 16);
+    c.style.cssText += ';left:-9999px;top:0;width:' + ancho + 'px';
+    document.body.appendChild(c);
+    const alto = Math.max(r.height + 16, c.offsetHeight);
+    const izq = Math.max(8, Math.min(r.left + r.width / 2 - ancho / 2, innerWidth - ancho - 8));
+    const arriba = Math.max(8, Math.min(r.top - 8, innerHeight - alto - 8));
+    c.style.left = izq + 'px'; c.style.top = arriba + 'px'; c.style.width = ancho + 'px';
+    el.classList.add('tiene-alante');
+    copia = c; origen = r;
+    if (reducido()) { c.classList.add('abierta'); return; }
+    c.animate([
+      { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', boxShadow: '0 0 0 rgba(0,0,0,0)' },
+      { left: izq + 'px', top: arriba + 'px', width: ancho + 'px', height: alto + 'px' },
+    ], { duration: 340, easing: 'cubic-bezier(.34,1.4,.64,1)' });
+    requestAnimationFrame(() => c.classList.add('abierta'));
   }
+  // Sigue delante mientras el ratón esté en la tarjeta o en lo que ocupa la copia grande.
+  const dentroDeCopia = (e) => { if (!copia) return false; const r = copia.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
   document.addEventListener('mousemove', (e) => {
     const t = e.target.closest && e.target.closest('.task-block[data-task-id], .reunion-block');
-    if (t !== actual()) { cerrar(); el = t; }
-    if (!el || pild) return;
+    if (copia) { if (t === actual() || dentroDeCopia(e)) return; cerrar(); }
+    if (t !== actual()) { clearTimeout(reloj); reloj = null; el = t; }
+    if (!el) return;
     x = e.clientX; y = e.clientY;
     clearTimeout(reloj);
-    reloj = setTimeout(abrir, 1000);   // 1 s con el ratón quieto
+    reloj = setTimeout(abrir, ESPERA);
   });
   document.addEventListener('mouseleave', cerrar);
   ['mousedown', 'contextmenu', 'wheel', 'keydown'].forEach(t => window.addEventListener(t, cerrar, true));
