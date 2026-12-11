@@ -3437,22 +3437,25 @@ async function fondoDeCristal(win) {
 }
 
 function openWhatsNew() {
-  if (whatsNewWin && !whatsNewWin.isDestroyed()) { whatsNewWin.show(); whatsNewWin.focus(); return; }
+  if (whatsNewWin && !whatsNewWin.isDestroyed()) { if (!whatsNewWin.__preparando) { whatsNewWin.show(); whatsNewWin.focus(); } return; }   // preparando: ya se enseñará con su fondo
   // 2.19.3: cristal líquido con esquinas de 30 px. El acrílico de Windows no deja esquinas así
   // (ni recortando la ventana: salía un cuadrado gris), así que la ventana es transparente y el
   // desenfoque se hace a mano: justo antes de enseñarla se captura la pantalla que queda detrás y
   // la página la pone de fondo difuminado (se mueve con la ventana). La captura no se guarda.
   // La ventana es 28 px más grande que la tarjeta para que quepa su sombra.
   whatsNewWin = makeWindow('whatsnew.html', 508, 458, {
-    alwaysOnTop: true, resizable: false, transparent: true, backgroundMaterial: 'none', roundedCorners: false,
+    // show:false: oculta hasta tener la foto de detrás (si no, salía ella misma en su fondo: un halo de cada cosa).
+    show: false, alwaysOnTop: true, resizable: false, transparent: true, backgroundMaterial: 'none', roundedCorners: false,
     minWidth: 468, minHeight: 408, maxWidth: 560, maxHeight: 560,
   });
   const win = whatsNewWin;
+  win.__preparando = true;
   const mandarSitio = () => { if (!win.isDestroyed()) win.webContents.send('cristal-sitio', win.getBounds()); };
   win.on('move', mandarSitio);
   win.once('ready-to-show', async () => {
     await fondoDeCristal(win);
     if (win.isDestroyed()) return;
+    win.__preparando = false;
     win.show(); win.focus();
     try { win.moveTop(); } catch {}
   });
