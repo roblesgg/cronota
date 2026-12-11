@@ -42,9 +42,54 @@
 </style>
 <!-- 2.8: estilo «Suave» (rediseño Mac). Va el último para mandar sobre lo de arriba. -->
 <link rel="stylesheet" href="mac.css">
+<style>
+  /* 2.19.3: cristal líquido. La ventana es transparente; la tarjeta deja 14 px alrededor para la
+     sombra. Vidrio oscuro con brillo arriba, filo de luz, un reflejo del color de acento abajo y
+     el borde inferior más oscuro, como un cristal grueso. */
+  html, body { background: transparent !important; border-radius: 0 !important; }
+  body { padding: 14px; box-sizing: border-box; overflow: visible; }
+  .app {
+    border-radius: 30px; overflow: hidden; isolation: isolate; padding: 26px 26px 22px;
+    background: linear-gradient(160deg, rgba(58,48,54,.34) 0%, rgba(30,25,29,.42) 55%, rgba(22,18,21,.5) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.3),
+      inset 0 0 0 1px rgba(255,255,255,.12),
+      inset 0 -24px 40px -24px rgba(0,0,0,.5);   /* sin sombra fuera: el desenfoque es solo lo de detrás, dentro de la tarjeta */
+  }
+  /* Lo que hay detrás, difuminado (foto de la pantalla que manda main.js al abrir). */
+  .fondo-cristal {
+    position: absolute; inset: -30px; z-index: -2; pointer-events: none; opacity: 0;
+    background-repeat: no-repeat; filter: blur(10px) saturate(1.4) brightness(.8);
+    transition: opacity .25s ease;
+  }
+  .fondo-cristal.listo { opacity: 1; }
+  .app::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background:
+      radial-gradient(120% 55% at 18% -8%, rgba(255,255,255,.20), transparent 60%),
+      radial-gradient(70% 45% at 100% 105%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%);
+  }
+  .app::after {
+    content: ''; position: absolute; left: 30px; right: 30px; top: 0; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  }
+  :root[data-scheme="light"] .app {
+    background: linear-gradient(160deg, rgba(255,255,255,.5), rgba(246,241,238,.6));
+    box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(255,255,255,.7), inset 0 -24px 40px -24px rgba(80,50,30,.12), inset 0 0 0 1px rgba(60,40,20,.1);
+  }
+  :root[data-scheme="light"] .fondo-cristal { filter: blur(10px) saturate(1.3) brightness(1.1); }
+  .head, .stage { text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+  :root[data-scheme="light"] .head, :root[data-scheme="light"] .stage { text-shadow: 0 1px 8px rgba(255,255,255,.6); }
+  .badge { border: none; padding: 5px 12px; }
+  .step-icon { border-radius: 16px; border: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.18); }
+  .foot { gap: 6px; }
+  .foot button { white-space: nowrap; border-radius: 999px; padding: 10px 16px; }
+  .win-drag { top: 19px; }   /* la tarjeta empieza 14 px más abajo que la ventana */
+</style>
 </head>
 <body>
 <div class="app animate-in">
+  <div class="fondo-cristal" id="fondoCristal"></div>
   <div class="win-drag" title="Arrastra para mover la ventana"></div>
   <div class="win-controls">
     <button class="win-btn close" onclick="closeWin()" title="Cerrar">
@@ -135,6 +180,23 @@ ipcRenderer.on('whats-new', (_, data) => {
   render();
 });
 ipcRenderer.send('action', { type:'get-whats-new' });
+
+// Cristal: la foto de la pantalla, colocada justo donde está la ventana (y se recoloca al moverla).
+let cristal = null;
+function colocarCristal(sitio) {
+  if (!cristal) return;
+  const el = document.getElementById('fondoCristal'), r = el.getBoundingClientRect();
+  el.style.backgroundPosition = (cristal.pantalla.x - sitio.x - r.left) + 'px ' + (cristal.pantalla.y - sitio.y - r.top) + 'px';
+}
+ipcRenderer.on('cristal-fondo', (_, d) => {
+  cristal = d;
+  const el = document.getElementById('fondoCristal');
+  el.style.backgroundImage = 'url("' + d.img + '")';
+  el.style.backgroundSize = d.pantalla.width + 'px ' + d.pantalla.height + 'px';
+  colocarCristal(d.sitio);
+  el.classList.add('listo');
+});
+ipcRenderer.on('cristal-sitio', (_, sitio) => colocarCristal(sitio));
 </script>
 </body>
 </html>

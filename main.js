@@ -1719,6 +1719,7 @@ function scheduleWidgetAutoHide() {
 
 function applyTranslucency(win) {
   if (!win || win.isDestroyed()) return;
+  if (win.__transparente) return;   // 2.19.3: las que pintan su propio cristal (novedades): sin acrílico, que dejaba un cuadrado gris
   try { win.setOpacity(1); } catch {}
   try { win.setBackgroundColor('#00000000'); } catch {}   // deja ver el material de debajo
   // 'acrylic' = difuminado del sistema; 'none' = sin difuminar (solo el tinte).
@@ -1848,6 +1849,7 @@ function makeWindow(file, w, h, opts = {}) {   // 2.16: plugins = visor de PDF e
     webPreferences: { nodeIntegration: true, contextIsolation: false, plugins: true, nodeIntegrationInSubFrames: !!nodeEnIframes },
   });
   win.__sizeSpec = { minWidth: designMinW, minHeight: designMinH, maxWidth: designMaxW, maxHeight: designMaxH };
+  if (restOpts.transparent) win.__transparente = true;
   win.on('show', () => sendStateToWindow(win));      // escondida no recibe el tic de cada segundo
   win.on('move', debounce(() => adaptWindowToItsDisplay(win), 200));
   win.loadFile(path.join(__dirname, 'src', file), query ? { query } : undefined);
@@ -3417,15 +3419,42 @@ ipcMain.handle('enviar-sugerencia', async (_e, p) => {
 });
 
 // ── Novedades al actualizar ───────────────────────────────────────────────────
+// Foto de la pantalla donde va a salir la ventana (antes de enseñarla, para que no salga ella),
+// para el cristal difuminado. Va en JPEG a la página y no se guarda en ningún sitio.
+async function fondoDeCristal(win) {
+  if (settings.blurEnabled === false) return;
+  try {
+
+    const d = screen.getDisplayMatching(win.getBounds());
+    const fuentes = await desktopCapturer.getSources({ types: ['screen'],
+      thumbnailSize: { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) } });
+    const f = fuentes.find(x => String(x.display_id) === String(d.id)) || fuentes[0];
+    if (!f || f.thumbnail.isEmpty() || win.isDestroyed()) return;
+    const img = 'data:image/jpeg;base64,' + f.thumbnail.toJPEG(70).toString('base64');
+    win.webContents.send('cristal-fondo', { img, pantalla: d.bounds, sitio: win.getBounds() });
+    await new Promise(r => setTimeout(r, 120));   // que la pinte antes de enseñarse
+  } catch {}
+}
+
 function openWhatsNew() {
   if (whatsNewWin && !whatsNewWin.isDestroyed()) { whatsNewWin.show(); whatsNewWin.focus(); return; }
-  whatsNewWin = makeWindow('whatsnew.html', 440, 430, {
-    alwaysOnTop: true, resizable: false,
-    minWidth: 400, minHeight: 380, maxWidth: 520, maxHeight: 520,
+  // 2.19.3: cristal líquido con esquinas de 30 px. El acrílico de Windows no deja esquinas así
+  // (ni recortando la ventana: salía un cuadrado gris), así que la ventana es transparente y el
+  // desenfoque se hace a mano: justo antes de enseñarla se captura la pantalla que queda detrás y
+  // la página la pone de fondo difuminado (se mueve con la ventana). La captura no se guarda.
+  // La ventana es 28 px más grande que la tarjeta para que quepa su sombra.
+  whatsNewWin = makeWindow('whatsnew.html', 508, 458, {
+    alwaysOnTop: true, resizable: false, transparent: true, backgroundMaterial: 'none', roundedCorners: false,
+    minWidth: 468, minHeight: 408, maxWidth: 560, maxHeight: 560,
   });
-  whatsNewWin.once('ready-to-show', () => {
-    whatsNewWin.show(); whatsNewWin.focus();
-    try { whatsNewWin.moveTop(); } catch {}
+  const win = whatsNewWin;
+  const mandarSitio = () => { if (!win.isDestroyed()) win.webContents.send('cristal-sitio', win.getBounds()); };
+  win.on('move', mandarSitio);
+  win.once('ready-to-show', async () => {
+    await fondoDeCristal(win);
+    if (win.isDestroyed()) return;
+    win.show(); win.focus();
+    try { win.moveTop(); } catch {}
   });
   whatsNewWin.on('closed', () => { whatsNewWin = null; });
 }
@@ -4119,7 +4148,8 @@ ipcMain.on('action', (event, { type, payload }) => {
     }
     case 'get-theme':     event.reply('theme', themeVars()); break;
     case 'get-whats-new': {
-      const v = app.getVersion();
+      // En modo pruebas (electron.exe .) getVersion puede dar la de Electron («31.7.7»): mejor la del package.json.
+      const v = app.isPackaged ? app.getVersion() : (() => { try { return require('./package.json').version; } catch { return app.getVersion(); } })();
       const notes = notasDeVersion(v);
       // Lo visto del recorrido va también: la ventana solo ofrece «Enséñame dónde está» si queda algo.
       event.reply('whats-new', { version: v, title: notes && notes.title, steps: (notes && notes.steps) || [], vistos: settings.tutorialSeenSteps || [] });
