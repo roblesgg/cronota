@@ -1045,6 +1045,56 @@ const pildoraNombre = (() => {
   return { cerrar };
 })();
 
+// 2.19.3: lo que antes salía en el recuadro de Windows al pasar por una tarjeta (nombre entero,
+// nota, lo que lleva...) sale en una píldora propia si el ratón se queda 1 s quieto encima.
+// La primera línea va en negrita. Se cierra al salir, al hacer clic, arrastrar o con la rueda.
+const tipTarjeta = (() => {
+  let reloj = null, el = null, pild = null, x = 0, y = 0;
+  function cerrar() {
+    clearTimeout(reloj); reloj = null; el = null;
+    const p = pild; pild = null;
+    if (!p) return;
+    const a = p.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px) scale(.97)' }], { duration: 140, easing: 'ease-in' });
+    a.onfinish = () => p.remove();
+  }
+  // El calendario rehace las tarjetas (cada segundo la que está en marcha): se busca la de ahora por su clave.
+  const actual = () => {
+    if (!el || el.isConnected) return el;
+    const k = el.dataset.taskId ? '.task-block[data-task-id="' + el.dataset.taskId + '"][data-start-ms="' + el.dataset.startMs + '"]' : null;
+    const nuevo = k ? document.querySelector(k) : null;
+    if (nuevo) el = nuevo;
+    return nuevo;
+  };
+  function abrir() {
+    actual();
+    if (!el || !el.isConnected || !el._tip || document.body.classList.contains('is-dnd')) return;
+    const lineas = String(el._tip).split('\n').filter(Boolean);
+    const p = document.createElement('div');
+    p.className = 'tip-tarjeta';
+    lineas.forEach((t, n) => { const d = document.createElement('div'); d.className = n ? 'tt-linea' : 'tt-titulo'; d.textContent = t; p.appendChild(d); });
+    const c = el.style.getPropertyValue('--c');
+    if (c) p.style.setProperty('--c', c);
+    document.body.appendChild(p);
+    const r = p.getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + 'px';
+    p.style.top = (y + 18 + r.height > innerHeight - 8 ? y - r.height - 12 : y + 18) + 'px';
+    p.animate([{ opacity: 0, transform: 'translateY(-4px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    pild = p;
+  }
+  document.addEventListener('mousemove', (e) => {
+    const t = e.target.closest && e.target.closest('.task-block[data-task-id], .reunion-block');
+    if (t !== actual()) { cerrar(); el = t; }
+    if (!el || pild) return;
+    x = e.clientX; y = e.clientY;
+    clearTimeout(reloj);
+    reloj = setTimeout(abrir, 1000);   // 1 s con el ratón quieto
+  });
+  document.addEventListener('mouseleave', cerrar);
+  ['mousedown', 'contextmenu', 'wheel', 'keydown'].forEach(t => window.addEventListener(t, cerrar, true));
+  window.addEventListener('blur', cerrar);
+  return { cerrar };
+})();
+
 function renderTotalsInto(listId, totals, vacio) {
   const list = document.getElementById(listId);
   if (!list) return;
@@ -1622,7 +1672,7 @@ function pintarReuniones(col, date) {
     b.style.top = (startH * ROW_H) + 'px';
     b.style.height = Math.max(16, (endH - startH) * ROW_H - 2) + 'px';
     const hora = `${hourToHHMM(startH)}–${hourToHHMM(endH)}`;
-    b.title = `${r.titulo}${r.lugar ? ' · ' + r.lugar : ''}
+    b._tip = `${r.titulo}${r.lugar ? ' · ' + r.lugar : ''}
 ${hora} · Reunión de Outlook. Clic para añadirla a tus horas.`;
     const t = document.createElement('div'); t.className = 'rb-titulo'; t.textContent = r.titulo;
     const h = document.createElement('div'); h.className = 'rb-hora'; h.textContent = hora + ' ';
@@ -1872,12 +1922,12 @@ function renderDayEntries(col, date) {
       const entryName = (entry.nameAtTime || task.name) +
         (entry.subNameAtTime ? ` · ${entry.subNameAtTime}` : '');
       const memoTip = (task && (task.memo || '').trim()) ? ('\nTarea: ' + task.memo.trim()) : '';
-      block.title = (entry.note ? (entryName + '\nNota: ' + entry.note) : entryName) + memoTip
+      block._tip = (entry.note ? (entryName + '\nNota: ' + entry.note) : entryName) + memoTip
         + (enEspera ? '\nEmpieza a contar a las ' + horaCorta(entry.start) : '');
       // 2.19: la que está en marcha dice también cuánto lleva (se calcula al pasar el ratón).
       if (entry.end == null) {
-        const base = block.title;
-        const ponerLleva = () => { block.title = base + '\nLleva ' + formatDur(Date.now() - entry.start) + ' (desde las ' + new Date(entry.start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + ')'; };
+        const base = block._tip;
+        const ponerLleva = () => { block._tip = base + '\nLleva ' + formatDur(Date.now() - entry.start) + ' (desde las ' + new Date(entry.start).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) + ')'; };
         block.addEventListener('mouseenter', ponerLleva);
         block.addEventListener('mousemove', ponerLleva);
       }

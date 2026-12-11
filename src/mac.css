@@ -754,6 +754,17 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
 .cal-zoom.min .cz-btn:first-child, .cal-zoom.max .cz-btn:last-child { opacity: .35; }
 .cal-zoom.tope { animation: zoomTope .35s ease; }
 @keyframes zoomTope { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
+/* Píldora de las tarjetas del calendario (tipTarjeta): nombre en negrita y debajo lo demás. */
+.tip-tarjeta {
+  position: fixed; z-index: 9999; pointer-events: none; max-width: 300px; box-sizing: border-box;
+  padding: 8px 13px 9px 12px; border-radius: 16px; font-size: 12px; line-height: 1.4; color: var(--text2);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 12px 28px -12px rgba(0,0,0,.6);
+  border-left: 3px solid var(--c, var(--accent));
+}
+.tip-tarjeta .tt-titulo { font-size: 13px; font-weight: 650; color: var(--text); margin-bottom: 1px; overflow-wrap: break-word; }
+.tip-tarjeta .tt-linea { overflow-wrap: break-word; }
 /* Nombre entero de la lista lateral (pildoraNombre en calendar.html). */
 .nombre-pildora {
   position: fixed; z-index: 9999; pointer-events: none; transform: translateY(-50%);
