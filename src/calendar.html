@@ -982,6 +982,62 @@ function totalsForRange(from, to) {
 // Pinta una de las tres listas. Al pulsar una tarea se muestran u ocultan sus bloques
 // en la rejilla: eso lo hacía la lista "Tareas", que ya no está por repetir lo mismo
 // sin decir cuánto tiempo llevaba cada una.
+// 2.19.3: nombre entero de la lista lateral. Si el nombre está cortado y el ratón se queda
+// 1 s encima, la fila se despliega en una píldora que crece desde el nombre hacia la
+// derecha (en vez del recuadro negro de Windows). Al salir se recoge.
+const pildoraNombre = (() => {
+  let reloj = null, item = null, pild = null;   // item = la clave de la fila (listId:taskId)
+  function cerrar() {
+    clearTimeout(reloj); reloj = null; item = null;
+    const p = pild; pild = null;
+    if (!p) return;
+    const a = p.animate([{ opacity: 1, transform: 'translateY(-50%)' }, { opacity: 0, transform: 'translateY(-50%) scale(.96)' }], { duration: 160, easing: 'ease-in' });
+    a.onfinish = () => p.remove();
+  }
+  function abrir(clave) {
+    const it = document.querySelector('.legend-item[data-clave="' + CSS.escape(clave) + '"]');
+    if (!it) return;
+    const nm = it.querySelector('.legend-name');
+    if (!nm || !it.isConnected || nm.scrollWidth <= nm.clientWidth + 1) return;   // cabe entero: nada
+    const r = nm.getBoundingClientRect();
+    const p = document.createElement('div');
+    p.className = 'nombre-pildora';
+    p.textContent = it._nombre || nm.textContent;
+    p.style.left = (r.left - 10) + 'px';
+    p.style.top = (r.top + r.height / 2) + 'px';
+    p.style.maxWidth = Math.max(160, window.innerWidth - r.left - 4) + 'px';
+    document.body.appendChild(p);
+    const ancho = p.getBoundingClientRect().width, desde = Math.max(0, ancho - (r.width + 20));
+    p.animate([
+      { clipPath: `inset(0 ${desde}px 0 0 round 999px)`, opacity: .7 },
+      { clipPath: 'inset(0 0px 0 0 round 999px)', opacity: 1 },
+    ], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)' });
+    pild = p;
+  }
+  document.addEventListener('mouseover', (e) => {
+    // Mientras el ratón siga sobre la píldora (sale más ancha que la fila), se queda abierta.
+    if (pild) { const r = pild.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; }
+    const it = e.target.closest && e.target.closest('.legend-item');
+    const clave = it ? it.dataset.clave : null;
+    if (clave && clave === item) return;
+    cerrar();
+    if (!clave) return;
+    item = clave;
+    reloj = setTimeout(() => abrir(clave), 1000);
+  });
+  document.addEventListener('mouseleave', cerrar);
+  // Sale de la píldora hacia fuera de la lista sin pasar por otro elemento: también se cierra.
+  document.addEventListener('mousemove', (e) => {
+    if (!pild || !item) return;
+    const r = pild.getBoundingClientRect(), fila = document.querySelector('.legend-item[data-clave="' + CSS.escape(item) + '"]');
+    const dentro = (q) => q && e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom;
+    if (!dentro(r) && !dentro(fila && fila.getBoundingClientRect())) cerrar();
+  });
+  ['mousedown', 'contextmenu', 'wheel'].forEach(t => window.addEventListener(t, cerrar, true));
+  window.addEventListener('blur', cerrar);
+  return { cerrar };
+})();
+
 function renderTotalsInto(listId, totals, vacio) {
   const list = document.getElementById(listId);
   if (!list) return;
@@ -997,7 +1053,7 @@ function renderTotalsInto(listId, totals, vacio) {
     const item = document.createElement('div');
     item.className = 'legend-item' + (oculta ? ' hidden-task' : '') +
       (task.id === currentState.activeTaskId ? ' active-task' : '');
-    item.title = task.name + ' · clic derecho: iniciar ahora';   // el nombre entero, por si se corta
+    item._nombre = task.name; item.dataset.clave = listId + ':' + task.id;   // 2.19.3: si se corta, sale entero en una píldora al dejar el ratón 1 s (pildoraNombre)
     item.innerHTML = `
       <div class="legend-dot" style="background:${task.color}" title="Cambiar color"></div>
       <span class="legend-name">${task.name}${task.deleted ? ' <span class="legend-deleted-tag">(eliminada)</span>' : ''}</span>
@@ -1712,16 +1768,26 @@ function updateRunningBlocksLive() {
     const blockH = Math.max(6, (endH - startH) * ROW_H - 2);
     block.style.top = (startH * ROW_H) + 'px';
     block.style.height = blockH + 'px';
-    block.classList.remove('mini', 'corto', 'medio');
-    if (blockH < 30) block.classList.add('mini');
-    else if (blockH < 58) block.classList.add('corto');
-    else if (blockH < 86) block.classList.add('medio');
+    tamBloque(block, blockH);
     const durEl = block.querySelector('.tb-time-dur');
     if (durEl) durEl.textContent = formatDur(now - startMs);
     const rangeEl = block.querySelector('.tb-time-range');
     if (rangeEl) rangeEl.textContent = timeRangeLabel(startMs, null);
   });
   renderNowTickOnGrid();
+}
+
+// 2.19.3: tamaños de las tarjetas según el alto que tienen (no según lo que duran, así
+// también sigue al zoom). Grande: nombre en 2 líneas, horas y nota; medio: nombre en una
+// línea; corto: una sola fila con el nombre y la duración; mini: fila compacta;
+// diminuto (~10 min): letra pequeña; raya (~5 min): solo el color.
+function tamBloque(block, h) {
+  block.classList.remove('mini', 'corto', 'medio', 'diminuto', 'raya');
+  if (h < 12) block.classList.add('mini', 'diminuto', 'raya');
+  else if (h < 20) block.classList.add('mini', 'diminuto');
+  else if (h < 30) block.classList.add('mini');
+  else if (h < 52) block.classList.add('corto');
+  else if (h < 72) block.classList.add('medio');
 }
 
 function renderNowTickOnGrid() {
@@ -1780,9 +1846,7 @@ function renderDayEntries(col, date) {
       block.style.height = blockH + 'px';
       // Marcas de tamaño: por debajo de cierta altura no cabe todo y hay que ir
       // quitando cosas en vez de dejar que se recorten a medias.
-      if (blockH < 30) block.classList.add('mini');
-      else if (blockH < 58) block.classList.add('corto');
-      else if (blockH < 86) block.classList.add('medio');   // el nombre, en una línea
+      tamBloque(block, blockH);
       // 2.8: bloque macizo del color de la tarea, con el texto que más contraste (ver tonoBloque).
       const tono = tonoBloque(task.color);
       block.style.setProperty('--c', task.color);
@@ -1815,10 +1879,10 @@ function renderDayEntries(col, date) {
         : '';
       // El texto de la nota se ve en la propia tarjeta (no solo con el icono/tooltip),
       // pero solo si hay sitio de sobra: en bloques cortos solo cabría cortada.
-      const notePreview = (entry.note && blockH >= 56)
+      const notePreview = (entry.note && blockH >= 72)
         ? `<div class="tb-note-preview">${noteIcon}<span>${entry.note}</span></div>`
         : '';
-      block.innerHTML = `<div class="tb-name">${entryName}</div><div class="tb-time"><span class="tb-time-top">${notePreview ? '' : noteIcon}<span class="tb-time-range">${timeRangeLabel(entry.start, entry.end)}</span></span><span class="tb-time-dur">${formatDur(durMs)}</span></div>${notePreview}`;
+      block.innerHTML = `<div class="tb-head"><div class="tb-name">${entryName}</div><span class="tb-time-dur">${formatDur(durMs)}</span></div><div class="tb-time"><span class="tb-time-top">${notePreview ? '' : noteIcon}<span class="tb-time-range">${timeRangeLabel(entry.start, entry.end)}</span></span></div>${notePreview}`;
       block.dataset.taskId = task.id;
       block.dataset.startMs = String(entry.start);
       block.dataset.entryIndex = String(idx);
@@ -1855,6 +1919,12 @@ function renderDayEntries(col, date) {
         block.appendChild(bottomHandle);
       }
 
+      if (esRecienCreada(task, entry) && !(gotaPendiente && entry.outlookId === gotaPendiente.id)) {
+        recienCreada.hecha = true;
+        block.classList.add('nace');
+        if (recienCreada.fantasma) { const f = recienCreada.fantasma; requestAnimationFrame(() => f.remove()); setTimeout(() => f.remove(), 60); }
+        setTimeout(() => block.classList.remove('nace'), 1100);
+      }
       if (entry.outlookId) block.appendChild(marcaOutlook(entry.start));   // 2.12: viene de una reunión de Outlook; el iconito abre ese día
       { const ma = marcaAviso('e:' + task.id + ':' + entry.start); if (ma) block.appendChild(ma); }   // 2.17: tiene aviso
       col.appendChild(block);
@@ -1971,6 +2041,7 @@ function onDragMove(e) {
     quitarCursorPegado();
     const ghost = document.createElement('div');
     ghost.className = 'task-block ghost';
+    ghost.innerHTML = '<div class="tb-head"><div class="tb-name"></div><span class="tb-time-dur"></span></div>';   // las horas van en la etiqueta de encima
     dragState.col.appendChild(ghost);
     const label = document.createElement('div');
     label.className = 'drag-time-label';
@@ -1982,6 +2053,9 @@ function onDragMove(e) {
   const hi = Math.max(dragState.startHour, dragState.curHour);
   dragState.ghost.style.top = (lo*ROW_H)+'px';
   dragState.ghost.style.height = Math.max(4,(hi-lo)*ROW_H)+'px';
+  tamBloque(dragState.ghost, Math.max(4, (hi - lo) * ROW_H));
+  const durFantasma = dragState.ghost.querySelector('.tb-time-dur');
+  if (durFantasma) durFantasma.textContent = formatDur(Math.round((hi - lo) * 3600000));
   dragState.label.style.top = (lo*ROW_H - 30)+'px';
   dragState.label.textContent = `${hourToHHMM(lo)} – ${hourToHHMM(hi)}`;
 }
@@ -2051,10 +2125,17 @@ function pintarBorrador() {
   const el = document.createElement('div');
   el.className = 'task-block ghost borrador';
   el.style.top = (borrador.lo * ROW_H) + 'px';
-  el.style.height = Math.max(6, (borrador.hi - borrador.lo) * ROW_H - 2) + 'px';
+  const altoBorrador = Math.max(6, (borrador.hi - borrador.lo) * ROW_H - 2);
+  el.style.height = altoBorrador + 'px';
+  tamBloque(el, altoBorrador);
   const tarea = (currentState.tasks || []).find(t => t.id === popupSelectedTaskId);
-  if (tarea) el.style.setProperty('--c', tarea.color);
-  el.innerHTML = `<div class="tb-name"></div><div class="tb-time"><span class="tb-time-range">${hourToHHMM(borrador.lo)} - ${hourToHHMM(borrador.hi)}</span></div>`;
+  if (tarea) {
+    const tono = tonoBloque(tarea.color);
+    el.style.setProperty('--c', tarea.color);
+    el.style.setProperty('--blk', tono.fondo);
+    el.style.setProperty('--blk-txt', tono.texto);
+  }
+  el.innerHTML = `<div class="tb-head"><div class="tb-name"></div><span class="tb-time-dur">${formatDur(Math.round((borrador.hi - borrador.lo) * 3600000))}</span></div><div class="tb-time"><span class="tb-time-range">${hourToHHMM(borrador.lo)} - ${hourToHHMM(borrador.hi)}</span></div>`;
   el.querySelector('.tb-name').textContent = tarea ? tarea.name : (popupCtx && popupCtx.reunionTitulo) || 'Nueva entrada';   // 2.19: el de la reunión de Outlook
   col.appendChild(el);
   return el;
@@ -2144,6 +2225,17 @@ function pintarCursorPegado(nuevo) {
 // Lo que se acaba de pegar brilla un momento al aparecer, y si se pegó en el cursor, el
 // cursor baja detrás (así varios Ctrl+V seguidos se van poniendo uno tras otro).
 let recienPegada = null;
+// 2.19.3: la entrada que se acaba de crear desde el bocadillo (para que nazca con animación).
+// El proceso principal puede recortarle el inicio si pisaba otra: vale cualquier inicio dentro.
+let recienCreada = null;
+function esRecienCreada(task, entry) {
+  const r = recienCreada;
+  if (!r || r.hecha) return false;
+  if (Date.now() - r.t > 4000) { recienCreada = null; return false; }
+  if (r.taskId && r.taskId !== task.id) return false;
+  const fin = r.endMs || (r.startMs + 60000);
+  return entry.start >= r.startMs - 60000 && entry.start < fin;
+}
 function onPasted(info) {
   if (!info) { toast('Ahí no cabe: no hay hueco libre', 'aviso'); return; }
   recienPegada = { taskId: info.taskId, startMs: info.startMs, t: Date.now() };
@@ -3094,6 +3186,15 @@ function savePopup() {
   const note = document.getElementById('popupNote').value.trim();
 
   if (popupMode === 'create') {
+    recienCreada = { taskId: (popupSelectedTaskId && popupSelectedTaskId !== '__new__') ? popupSelectedTaskId : null, startMs, endMs, t: Date.now() };
+    const bor = document.querySelector('.task-block.borrador');
+    if (bor) {
+      const f = bor.cloneNode(true);
+      f.classList.remove('borrador'); f.classList.add('borrador-guardando');
+      bor.parentNode.appendChild(f);
+      recienCreada.fantasma = f;
+      setTimeout(() => f.remove(), 4000);
+    }
     if (popupCtx.reunionId && gotaCandidata && gotaCandidata.id === popupCtx.reunionId) gotaPendiente = { ...gotaCandidata, t: Date.now() };
     // 2.19: desde Outlook no hay tarea elegida de antemano: hay que elegir una o crearla.
     if (!popupSelectedTaskId && popupCtx.reunionId) { showAlertPopup('Elige una tarea de la lista o pulsa «Crear» para hacer una nueva'); return; }

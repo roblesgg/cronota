@@ -573,16 +573,129 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent2); }
 .task-block.moving { opacity: .3; }
 .task-block.move-ghost { opacity: .96; box-shadow: 0 16px 32px -14px rgba(0,0,0,.6); }
 .task-block.recien { animation: blkRecien .7s var(--spring); }
+
+/* 2.19.3: tarjetas planas más redondas. El color de siempre, la duración en una pastilla
+   arriba a la derecha y el contenido según el alto (las clases las pone tamBloque):
+   medio = nombre en una línea; corto = una fila; mini = fila compacta; diminuto = letra
+   pequeña (~10 min); raya = solo el color (~5 min). */
+.cal-app .task-block { border-radius: 20px; padding: 11px 14px; gap: 3px; justify-content: flex-start; }
+.cal-app .task-block .tb-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.cal-app .task-block .tb-name { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; line-height: 1.25;
+  letter-spacing: -0.01em; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cal-app .task-block .tb-time-dur { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums;
+  padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.2); }
+.cal-app .task-block .tb-time { opacity: .78; font-size: 11px; font-variant-numeric: tabular-nums; }
+.cal-app .task-block .tb-note-preview { margin-top: 1px; font-size: 11px; }
+.cal-app .task-block.running::after { content: none; }
+.cal-app .task-block.running .tb-time-dur::before { content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: currentColor; animation: legendPulse 1.4s ease-in-out infinite; }
+.cal-app .task-block .tb-name { overflow-wrap: break-word; word-break: normal; }
+/* Altas y medianas: el nombre a todo lo ancho y, debajo, las horas con la duración a la
+   derecha; si en una columna estrecha no caben juntas, la duración baja a la línea siguiente. */
+.cal-app .task-block:not(.corto):not(.mini) { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: center; column-gap: 8px; row-gap: 4px; }
+.cal-app .task-block:not(.corto):not(.mini) .tb-head { display: contents; }
+.cal-app .task-block:not(.corto):not(.mini) .tb-name { flex: 1 1 100%; order: 0; }
+.cal-app .task-block:not(.corto):not(.mini) .tb-time { order: 1; flex: 0 0 auto; }
+.cal-app .task-block:not(.corto):not(.mini) .tb-time-dur { order: 2; margin-left: auto; }
+.cal-app .task-block:not(.corto):not(.mini) .tb-note-preview { order: 3; flex: 1 1 100%; min-width: 0; }
+.cal-app .task-block:not(.corto):not(.mini) { padding: 10px 12px; container-type: size; }
+/* Columna estrecha (la semana entera en una ventana normal): no caben horas y pastilla en una
+   línea, así que van una debajo de otra; la nota, en una línea y solo si hay alto de sobra. */
+@container (max-width: 150px) {
+  .cal-app .task-block:not(.corto):not(.mini) .tb-time { flex-basis: 100%; }
+  .cal-app .task-block:not(.corto):not(.mini) .tb-time-dur { margin-left: 0; }
+  .cal-app .task-block .tb-note-preview span { -webkit-line-clamp: 1; }
+}
+@container (max-width: 150px) and (max-height: 112px) {
+  .cal-app .task-block .tb-note-preview { display: none; }
+}
+.cal-app .task-block.medio { padding: 8px 12px; }
+.cal-app .task-block.medio .tb-name { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.cal-app .task-block.corto .tb-time-dur { padding: 1px 7px; }
+.cal-app .task-block.corto, .cal-app .task-block.mini { flex-direction: row; align-items: center; justify-content: flex-start; }
+.cal-app .task-block.corto { padding: 0 12px 0 14px; }
+.cal-app .task-block.corto .tb-head, .cal-app .task-block.mini .tb-head { flex: 1; align-items: center; }
+.cal-app .task-block.corto .tb-name, .cal-app .task-block.mini .tb-name { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.cal-app .task-block.corto .tb-time, .cal-app .task-block.mini .tb-time,
+.cal-app .task-block.corto .tb-note-preview, .cal-app .task-block.mini .tb-note-preview { display: none; }
+.cal-app .task-block.mini { padding: 0 10px 0 12px; }
+.cal-app .task-block.mini .tb-name { font-size: 11.5px; }
+.cal-app .task-block.mini .tb-time-dur { background: none; padding: 0; font-size: 10.5px; opacity: .85; }
+.cal-app .task-block.diminuto { padding: 0 9px 0 10px; }
+.cal-app .task-block.diminuto .tb-name { font-size: 10.5px; line-height: 1; }
+.cal-app .task-block.diminuto .tb-time-dur { font-size: 10px; line-height: 1; }
+.cal-app .task-block.raya { padding: 0; }
+.cal-app .task-block.raya .tb-head { display: none; }
 @keyframes blkRecien {
   0%   { transform: scale(.9); opacity: .2; }
   60%  { transform: scale(1.02); opacity: 1; }
   100% { transform: none; }
 }
-/* Arrastrar para crear, y el borrador del bocadillo de "Nueva entrada". */
-.task-block.ghost {
-  background: color-mix(in srgb, var(--c, var(--accent2)) 22%, transparent) !important;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c, var(--accent2)) 85%, transparent);
-  color: var(--text); opacity: 1; border-radius: 10px;
+/* Arrastrar para crear, y el borrador del bocadillo de "Nueva entrada": 2.19.3, ya con la
+   pinta de la tarjeta final (el color de la tarea si está elegida; si no, el de acento),
+   respirando un poco para que se note que aún no está guardada. */
+.cal-app .task-block.ghost {
+  background: color-mix(in srgb, var(--c, var(--accent2)) 24%, transparent) !important;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c, var(--accent2)) 70%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4); backdrop-filter: blur(10px) saturate(1.4);
+  color: var(--text); opacity: 1;
+  animation: borradorRespira 1.8s ease-in-out infinite;
+}
+.cal-app .task-block.ghost .tb-time-dur { background: color-mix(in srgb, var(--c, var(--accent2)) 30%, transparent); }
+@keyframes borradorRespira { 50% { box-shadow: inset 0 0 0 1.5px var(--c, var(--accent2)), 0 0 18px -6px var(--c, var(--accent2)); } }
+.cal-app .task-block.borrador-guardando { animation: none; pointer-events: none; }
+/* Un cometa de luz recorre el borde de la preselección mientras no se guarda. */
+@property --giro { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.cal-app .task-block.ghost::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--giro), transparent 0deg 240deg,
+    color-mix(in srgb, var(--c, var(--accent2)) 55%, #fff) 330deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: giroCometa 2.4s linear infinite;
+}
+.cal-app .task-block.borrador-guardando::after { content: none; }
+@keyframes giroCometa { to { --giro: 360deg; } }
+.cal-app .task-block.borrador { animation: borradorIn .45s var(--spring), borradorRespira 1.8s ease-in-out .45s infinite; }
+/* La entrada recién creada: nace translúcida como la preselección, el color sólido la llena
+   de abajo arriba como un líquido, rebota, suelta un anillo de luz y la cruza un brillo. */
+.cal-app .task-block.nace { animation: tarjetaNace .9s cubic-bezier(.34,1.56,.64,1) both; }
+.cal-app .task-block.nace > .tb-head, .cal-app .task-block.nace > .tb-time,
+.cal-app .task-block.nace > .tb-note-preview { position: relative; z-index: 1; animation: naceTexto .9s ease both; }
+.cal-app .task-block.nace::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--blk, var(--c)); animation: naceLlena .62s cubic-bezier(.65,0,.35,1) both;
+}
+.cal-app .task-block.nace::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.38) 50%, transparent 70%);
+  transform: translateX(-110%); animation: tarjetaBrillo .8s .5s cubic-bezier(.4,0,.2,1) forwards; z-index: 2;
+}
+@keyframes tarjetaNace {
+  0%   { background: color-mix(in srgb, var(--c) 24%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent); transform: none; }
+  45%  { transform: scale(.975); }
+  68%  { background: color-mix(in srgb, var(--c) 24%, transparent); transform: scale(1.035); box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 60%, transparent), 0 0 26px -4px var(--c); }
+  69%  { background: var(--blk, var(--c)); }
+  100% { background: var(--blk, var(--c)); transform: none; box-shadow: 0 0 0 12px transparent, 0 0 0 0 transparent; }
+}
+@keyframes naceLlena {
+  0%   { clip-path: inset(100% 0 0 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+@keyframes naceTexto { 0%, 35% { color: var(--text); } 60%, 100% { color: var(--blk-txt, #fff); } }
+@keyframes tarjetaBrillo { to { transform: translateX(110%); } }
+/* Nombre entero de la lista lateral (pildoraNombre en calendar.html). */
+.nombre-pildora {
+  position: fixed; z-index: 9999; pointer-events: none; transform: translateY(-50%);
+  padding: 5px 12px 5px 10px; border-radius: 999px; font-size: 13.5px; line-height: 1.3;
+  color: var(--text); background: color-mix(in srgb, var(--surface) 94%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent), 0 12px 28px -12px rgba(0,0,0,.6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-app .task-block.ghost, .cal-app .task-block.ghost::after, .cal-app .task-block.nace, .cal-app .task-block.nace::before,
+  .cal-app .task-block.nace::after, .cal-app .task-block.nace > * { animation: none !important; }
 }
 .task-block.borrador { animation: borradorIn .45s var(--spring); }
 @keyframes borradorIn { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
